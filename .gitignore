@@ -1,0 +1,26 @@
+# Entorno virtual y caché de Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Credenciales y llaves de API
+.env
+.streamlit/secrets.toml
+
+# Videos, audios temporales y datos crudos pesados
+*.mp4
+*.avi
+*.mp3
+*.wav
+data/raw/
+temp/
+
+# Notebooks y configuración local del editor/sistema
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+
+# Permitir explícitamente archivos Markdown
+!*.md
