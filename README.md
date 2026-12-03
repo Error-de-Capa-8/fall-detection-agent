@@ -1,29 +1,46 @@
-# Sistema Inteligente de Detección de Caídas y Asistencia al Cuidador
+# Sistema inteligente de detección de caídas
 
-Herramienta de monitoreo asistivo basada en visión por computador y aprendizaje automático para detectar caídas accidentales en adultos mayores o personas con movilidad reducida. El sistema opera bajo una arquitectura híbrida Edge-Cloud basada en eventos: procesa el esqueleto humano localmente para proteger la privacidad del hogar, verifica el estado del paciente mediante interacción multimodal (3 preguntas por voz y botón en pantalla) y notifica al cuidador con un clip de video en caso de no recibir respuesta.
+Un programa en Python vigila con la cámara de un celular, conectado por USB al computador, a una persona mayor
+o con movilidad reducida. Si detecta una posible caída, le pregunta en voz alta si está bien y, si no responde,
+envía al cuidador un mensaje por Telegram con un clip del momento.
 
----
+**Para instalar, ejecutar y entrenar, siga [INSTRUCCIONES.md](INSTRUCCIONES.md).**
 
-## Estructura del Repositorio
+## Cómo funciona
 
-| Carpeta / Archivo | Responsable | Propósito y contenido |
-| :--- | :--- | :--- |
-| **`.github/`** | Todo el equipo | Contiene `pull_request_template.md` para estandarizar las revisiones de código antes de fusionar a `main`. |
-| **`docs/`** | Todo el equipo | Documentación técnica y diagramas de arquitectura en Mermaid (`ARQUITECTURA.md`). |
-| **`data/raw/`** | Integrante 2 | Carpeta local para almacenar videos de prueba y datasets crudos (ignorada por Git para no subir archivos pesados). |
-| **`data/processed/`** | Integrante 2 | Datasets tabulares limpios (`.csv`) con las variables cinemáticas extraídas de los esqueletos para entrenar y evaluar modelos. |
-| **`models/`** | Integrante 2 | Almacena el clasificador supervisado entrenado (`modelo_caidas.pkl`) listo para inferencia en tiempo real. |
-| **`notebooks/`** | Integrante 2 | Jupyter Notebooks con análisis exploratorio, implementación de la línea base (*baseline*), entrenamiento y métricas (*Recall*, *F2-Score*). |
-| **`src/vision/`** | Integrante 1 | Módulo de percepción: lectura de cámara web/IP con OpenCV, extracción de 33 *landmarks* con MediaPipe Pose y gestión del buffer circular de video. |
-| **`src/ml/`** | Integrante 2 | Módulo de inferencia: cálculo de características físicas (velocidad vertical, ángulo de torso, relación de aspecto) y función de predicción de caída. |
-| **`src/alerts/`** | Integrante 3 | Módulo de verificación y notificación: síntesis de voz (`edge-tts`), reconocimiento de respuesta (`SpeechRecognition`) y envío del clip `.mp4` por WhatsApp Cloud API con *fallback*. |
-| **`src/app.py`** | Integrante 4 | Aplicación principal en Streamlit que orquesta los hilos concurrentes, controla la máquina de estados (`MONITOREO`, `VERIFICANDO`, `ALERTA`, `COOLDOWN`) y renderiza la interfaz. |
+```
+Celular (DroidCam por USB)
+   └─> Capa 1 · Monitoreo: MediaPipe Pose (33 puntos) → variables por ventana de 2 s → P(caída)
+          └─ si P(caída) ≥ umbral ─> Capa 2 · Verificación: hasta 3 preguntas por el altavoz,
+                                         respuesta por micrófono o botón
+                                            └─ sin respuesta o «ayuda» ─> Capa 3 · Alerta: clip .mp4 por Telegram
+```
 
----
+Estados del agente: `MONITOREO → VERIFICANDO → ALERTA → COOLDOWN → MONITOREO`.
 
-## Instalación y Ejecución Local
+## Estructura del repositorio
 
-1. **Clonar el repositorio:**
-   ```bash
-   git clone [https://github.com/Error-de-Capa-8/fall-detection-agent.git](https://github.com/Error-de-Capa-8/fall-detection-agent.git)
-   cd fall-detection-agent
+| Carpeta / archivo | Contenido |
+| --- | --- |
+| `src/app.py` | Aplicación principal: máquina de estados, hilos e interfaz en una ventana de OpenCV |
+| `src/config.py` | Parámetros y rutas; se ajustan en `.env` |
+| `src/vision/` | Cámara (`camara.py`), esqueleto con MediaPipe (`pose.py`), buffer y clip .mp4 (`buffer.py`) |
+| `src/ml/` | Variables por ventana, línea base, etiquetado de ventanas, métricas y detector en vivo |
+| `src/alerts/` | Voz (`voz.py`), micrófono (`escucha.py`), verificación (`verificador.py`) y Telegram (`telegram.py`) |
+| `scripts/` | Utilidades: probar Telegram, cámara y voz; grabar videos; extraer esqueletos; entrenar; evaluar |
+| `data/etiquetas.csv` | Videos y segundos de cada caída (se sube a Git; los videos no) |
+| `data/raw/videos/` | Videos de entrenamiento (no se suben a Git) |
+| `data/processed/` | Esqueletos extraídos y tabla de ventanas |
+| `models/` | Modelo entrenado `modelo_caidas.joblib` y modelo de pose descargado |
+| `reports/` | Resultados del entrenamiento: tablas y gráficas para el informe |
+| `tests/` | Pruebas automáticas con esqueletos sintéticos |
+
+## Temas del curso
+
+| Semana | Dónde está en el código |
+| --- | --- |
+| 1–2 · Agentes y PEAS | `src/app.py`: agente basado en modelo con estados |
+| 4 · Datos y atributos | `src/ml/variables.py`, `src/ml/ventanas.py`, partición por persona |
+| 5 · Modelos clásicos | `scripts/entrenar.py`: logística, árbol, random forest, gradient boosting |
+| 6 · Evaluación | `src/ml/evaluacion.py`, `src/ml/linea_base.py`: F2, umbral por costo, GroupKFold, falsas alarmas/h |
+| 8 · Transfer learning | `src/vision/pose.py`: MediaPipe Pose preentrenado como extractor |

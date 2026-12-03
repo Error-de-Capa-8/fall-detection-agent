@@ -1,0 +1,12 @@
+# Python 3.11 o 3.12 en Windows 10/11 (64 bits)
+mediapipe==0.10.32        # trae opencv-contrib-python, numpy y matplotlib
+numpy
+pandas
+scikit-learn>=1.4
+joblib
+requests
+imageio-ffmpeg            # ffmpeg incluido: codifica el clip .mp4 y convierte los audios
+edge-tts>=7               # genera una sola vez los audios de las preguntas
+SpeechRecognition>=3.10
+PyAudio>=0.2.14           # acceso al micrófono en Windows
+pytest

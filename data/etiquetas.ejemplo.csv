@@ -1,0 +1,6 @@
+video,persona,caida_inicio_s,caida_fin_s,split
+ana_caida_20261205_101500.mp4,ana,6.4,7.3,entrenamiento
+ana_caida_20261205_101500.mp4,ana,21.0,21.9,entrenamiento
+ana_sentarse_20261205_102010.mp4,ana,,,entrenamiento
+luis_acostarse_20261205_103000.mp4,luis,,,entrenamiento
+eva_caida_20261206_090000.mp4,eva,8.1,9.0,prueba

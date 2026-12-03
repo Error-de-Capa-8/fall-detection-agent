@@ -5,7 +5,8 @@
 - [ ] Capa 1: Visión y MediaPipe (`src/vision/`)
 - [ ] Capa 1: Modelo ML y Datos (`src/ml/`)
 - [ ] Capa 2 y 3: Agente de Voz y Notificaciones (`src/alerts/`)
-- [ ] Orquestación e Interfaz Streamlit (`src/app.py`)
+- [ ] Orquestación e interfaz (`src/app.py`)
+- [ ] Scripts de datos y entrenamiento (`scripts/`)
 - [ ] Documentación / Diagramas (`docs/`)
 
 ## Lista de verificación antes de pedir revisión

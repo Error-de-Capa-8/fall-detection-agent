@@ -6,7 +6,6 @@ __pycache__/
 
 # Credenciales y llaves de API
 .env
-.streamlit/secrets.toml
 
 # Videos, audios temporales y datos crudos pesados
 *.mp4
@@ -14,7 +13,10 @@ __pycache__/
 *.mp3
 *.wav
 data/raw/
+data/processed/esqueletos/
 temp/
+models/*.task
+models/*.descargando
 
 # Notebooks y configuración local del editor/sistema
 .ipynb_checkpoints/
