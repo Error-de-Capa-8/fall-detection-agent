@@ -1,28 +1,47 @@
-# Entorno virtual y caché de Python
-venv/
+# Entornos virtuales
 .venv/
+.venv*/
+venv/
+env/
+ENV/
+
+# Caché y temporales de Python
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.log
+*.tmp
+*.bak
 
 # Credenciales y llaves de API
 .env
 
-# Videos, audios temporales y datos crudos pesados
+# Videos, audios y archivos pesados
 *.mp4
 *.avi
+*.mov
+*.mkv
 *.mp3
 *.wav
+*.zip
+data-video/
 data/raw/
-data/processed/esqueletos/
 temp/
+
+# Datos generados (se vuelven a crear con los scripts)
+data/processed/
+
+# Modelo de pose descargado
 models/*.task
 models/*.descargando
 
-# Notebooks y configuración local del editor/sistema
-.ipynb_checkpoints/
+# Editor y sistema operativo
 .vscode/
 .idea/
 .DS_Store
+Thumbs.db
+desktop.ini
 
 # Permitir explícitamente archivos Markdown
 !*.md
