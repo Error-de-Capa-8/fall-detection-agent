@@ -83,9 +83,8 @@ class Aplicacion:
         self.escucha = None
         if not args.sin_microfono:
             try:
-                indice_mic = int(cfg.microfono_indice) if cfg.microfono_indice else None
-                self.escucha = Escucha(cfg.idioma_voz, indice_mic)
-                print("Micrófono listo.")
+                self.escucha = Escucha(cfg.idioma_voz, cfg.microfono_indice)
+                print(f"Micrófono listo (dispositivo {self.escucha.indice if self.escucha.indice is not None else 'predeterminado'}).")
             except Exception as error:
                 print(f"[escucha] Micrófono no disponible ({error}). Se cancelará solo con el botón o la tecla C.")
 

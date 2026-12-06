@@ -6,7 +6,10 @@ si falla, la persona puede cancelar con el botón o la tecla C.
 """
 from __future__ import annotations
 
+import contextlib
+import os
 import re
+import sys
 import unicodedata
 
 FRASES_AYUDA = ["ayuda", "auxilio", "socorro", "no estoy bien", "me cai", "me duele"]
@@ -29,24 +32,120 @@ def interpretar(texto: str) -> str | None:
     return None
 
 
+@contextlib.contextmanager
+def sin_avisos_de_audio():
+    """En Linux, ALSA y JACK llenan la terminal de avisos inofensivos cada vez que PyAudio
+    revisa los dispositivos. Se silencian solo mientras se abre el micrófono.
+    Los errores de Python siguen apareciendo normalmente."""
+    if not sys.platform.startswith("linux"):
+        yield
+        return
+    try:
+        fd = sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):  # stderr sin descriptor (por ejemplo en pytest)
+        yield
+        return
+    sys.stderr.flush()
+    copia = os.dup(fd)
+    nulo = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(nulo, fd)
+    os.close(nulo)
+    try:
+        yield
+    finally:
+        sys.stderr.flush()
+        os.dup2(copia, fd)
+        os.close(copia)
+
+
+def nombres_microfonos() -> list[str]:
+    import speech_recognition as sr
+
+    with sin_avisos_de_audio():
+        return sr.Microphone.list_microphone_names()
+
+
+def resolver_microfono(valor: str | int | None) -> int | None:
+    """MICROFONO_INDICE puede ser un número o parte del nombre del micrófono (por ejemplo "Mic1"
+    o "pipewire"). En Linux los números cambian al conectar dispositivos; el nombre no."""
+    if valor is None or str(valor).strip() == "":
+        return None
+    valor = str(valor).strip()
+    if valor.isdigit():
+        return int(valor)
+    nombres = nombres_microfonos()
+    for i, nombre in enumerate(nombres):
+        if valor.lower() in nombre.lower():
+            return i
+    raise ValueError(
+        f"No hay ningún micrófono cuyo nombre contenga «{valor}». "
+        "Vea los disponibles con `python scripts/probar_microfono.py`."
+    )
+
+
+class _SinDesfase:
+    """Envuelve el flujo del micrófono y le quita la componente constante (desfase DC).
+
+    Algunos micrófonos digitales de portátil entregan la señal corrida: en silencio no marcan 0
+    sino un valor fijo. SpeechRecognition cuenta ese valor como volumen, así que el «ruido de fondo»
+    parece alto y la voz nunca lo supera. Restar la media móvil lo corrige sin afectar la voz.
+    """
+
+    def __init__(self, flujo) -> None:
+        self._flujo = flujo
+        self._media: float | None = None
+
+    def read(self, n: int) -> bytes:
+        import numpy as np
+
+        datos = self._flujo.read(n)
+        x = np.frombuffer(datos, dtype=np.int16).astype(np.float32)
+        if len(x) == 0:
+            return datos
+        media = float(x.mean())
+        self._media = media if self._media is None else 0.9 * self._media + 0.1 * media
+        return np.clip(x - self._media, -32768, 32767).astype(np.int16).tobytes()
+
+    def close(self) -> None:
+        self._flujo.close()
+
+
+def _microfono_sin_desfase(sr):
+    class MicrofonoSinDesfase(sr.Microphone):
+        def __enter__(self):
+            fuente = super().__enter__()
+            if fuente.stream is not None and fuente.SAMPLE_WIDTH == 2:  # audio de 16 bits
+                fuente.stream = _SinDesfase(fuente.stream)
+            return fuente
+
+    return MicrofonoSinDesfase
+
+
 class Escucha:
-    def __init__(self, idioma: str, indice_microfono: int | None = None) -> None:
+    def __init__(self, idioma: str, microfono: str | int | None = None) -> None:
         import speech_recognition as sr
 
         self._sr = sr
         self.idioma = idioma
         self.reconocedor = sr.Recognizer()
         self.reconocedor.dynamic_energy_threshold = True
-        self.microfono = sr.Microphone(device_index=indice_microfono)
-        with self.microfono as fuente:  # mide el ruido del cuarto una vez
-            self.reconocedor.adjust_for_ambient_noise(fuente, duration=1.0)
+        self.indice = resolver_microfono(microfono)
+        with sin_avisos_de_audio():
+            self.microfono = _microfono_sin_desfase(sr)(device_index=self.indice)
+            with self.microfono as fuente:  # mide el ruido del cuarto una vez
+                self.reconocedor.adjust_for_ambient_noise(fuente, duration=1.0)
         self._aviso_red = False
+
+    @property
+    def umbral(self) -> float:
+        """Volumen mínimo que el reconocedor considera voz (se ajusta al ruido del cuarto)."""
+        return float(self.reconocedor.energy_threshold)
 
     def escuchar(self, max_espera_s: float) -> str | None:
         """Espera hasta `max_espera_s` a que alguien hable. None = silencio; "" = no se entendió."""
         sr = self._sr
         try:
-            with self.microfono as fuente:
+            with sin_avisos_de_audio(), self.microfono as fuente:
                 audio = self.reconocedor.listen(fuente, timeout=max_espera_s, phrase_time_limit=4)
         except sr.WaitTimeoutError:
             return None

@@ -23,11 +23,15 @@ if __name__ == "__main__":
     print("Reproduciendo la primera pregunta por el altavoz...")
     Voz(DIR_VOZ).decir("pregunta_1")
 
-    indice = int(CONFIG.microfono_indice) if CONFIG.microfono_indice else None
-    escucha = Escucha(CONFIG.idioma_voz, indice)
+    escucha = Escucha(CONFIG.idioma_voz, CONFIG.microfono_indice)
+    dispositivo = escucha.indice if escucha.indice is not None else "predeterminado"
+    print(f"Micrófono: {dispositivo} · volumen mínimo para considerar voz: {escucha.umbral:.0f}")
     print("Diga «estoy bien» (tiene 8 segundos)...")
     texto = escucha.escuchar(8)
     if texto is None:
-        print("No se escuchó nada. Revise el micrófono predeterminado del sistema o MICROFONO_INDICE.")
+        print("No se escuchó nada. Pruebe los micrófonos con `python scripts/probar_microfono.py` "
+              "y ponga el que funcione en MICROFONO_INDICE.")
+    elif texto == "":
+        print("Se escuchó algo, pero no se entendió (o no hay internet para el reconocimiento). Repita más cerca.")
     else:
         print(f"Se entendió: «{texto}» → interpretación: {interpretar(texto)}")

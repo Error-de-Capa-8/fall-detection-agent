@@ -71,17 +71,54 @@ Cada vez que abra una terminal nueva, active el entorno con `source .venv/bin/ac
 ## 4. DroidCam en Linux
 
 1. Descargue el cliente de Linux desde <https://www.dev47apps.com/droidcam/linux/> y siga las instrucciones de esa
-   página. El instalador también configura **v4l2loopback**, el módulo del kernel que crea la cámara virtual
-   (`/dev/videoN`).
-2. Conecte el celular por USB, acepte **«¿Permitir depuración USB?»** en el celular y abra la app DroidCam.
-3. Abra el cliente en el computador, elija **USB** y pulse **Connect**. Déjelo abierto mientras use el detector.
-4. Revise que la cámara aparece:
+   página.
+2. **Cree la cámara virtual.** DroidCam necesita el módulo del kernel **v4l2loopback**, que crea un dispositivo
+   `/dev/videoN` donde el cliente pone la imagen del celular. Sin él, el cliente se conecta pero ningún programa ve
+   la cámara. En kernels nuevos lo más confiable es el paquete de Ubuntu:
+
+   ```bash
+   sudo apt install v4l2loopback-dkms linux-headers-$(uname -r)
+   sudo modprobe v4l2loopback exclusive_caps=1 card_label="DroidCam"
+   v4l2-ctl --list-devices      # debe aparecer «DroidCam» con un /dev/videoN
+   ```
+
+   Para que se cargue solo en cada reinicio:
+
+   ```bash
+   echo v4l2loopback | sudo tee /etc/modules-load.d/v4l2loopback.conf
+   echo 'options v4l2loopback exclusive_caps=1 card_label="DroidCam"' | sudo tee /etc/modprobe.d/v4l2loopback.conf
+   ```
+3. Conecte el celular por USB, acepte **«¿Permitir depuración USB?»** en el celular y abra la app DroidCam.
+   `adb devices` debe mostrar el celular como `device`.
+4. Abra el cliente en el computador, elija **USB** y pulse **Connect**. Déjelo abierto mientras use el detector.
+5. Revise que la cámara aparece:
 
    ```bash
    python scripts/listar_camaras.py
    ```
 
-   Escriba el índice del celular en `.env` como `CAMARA_INDICE=<índice>`. El número es el de `/dev/videoN`.
+   Los avisos `can't open camera by index` son normales: el script prueba índices que no son cámaras.
+   La cámara nueva (por ejemplo `Cámara 2: 1280x720`) es el celular; la 0 suele ser la del portátil.
+   Escriba el índice del celular en `.env` como `CAMARA_INDICE=<índice>`. Puede cambiar después de reiniciar.
+
+## 4b. Elegir el micrófono
+
+En Linux los números de los micrófonos cambian al conectar dispositivos, y algunos micrófonos de portátil tienen
+mucho ruido de fondo. Para elegir el que mejor oye la voz:
+
+```bash
+python scripts/probar_microfono.py
+```
+
+Por cada micrófono graba 2 s de silencio y luego 3 s mientras usted dice «estoy bien», y muestra cuánto sobresale
+la voz sobre el ruido. Al final sugiere una línea para `.env`. Se puede poner el **nombre** (o una parte) en vez del
+número, porque el nombre no cambia:
+
+```
+MICROFONO_INDICE=Mic1
+```
+
+Luego compruebe con `python scripts/probar_voz.py`: debe decir `Se entendió: «estoy bien» → interpretación: bien`.
 
 > **Alternativa sin DroidCam:** `scrcpy` 2.2 o más reciente puede enviar la cámara del celular a una cámara virtual
 > (`scrcpy --video-source=camera --v4l2-sink=/dev/videoN`). También necesita v4l2loopback.
@@ -110,5 +147,9 @@ Para entrenar no hace falta cámara: basta con el entorno de Python y los videos
 | «No se pudo abrir la cámara» | El cliente de DroidCam debe estar conectado. Revise el índice con `listar_camaras.py` o `v4l2-ctl --list-devices` |
 | `Permission denied` al abrir `/dev/video…` | Agregue su usuario al grupo video: `sudo usermod -aG video $USER`, y cierre e inicie sesión |
 | El módulo v4l2loopback no carga | Con **Secure Boot** activo, el kernel rechaza módulos sin firmar. Siga el aviso de registro de clave (MOK) que aparece al instalarlo, o desactive Secure Boot |
+| `listar_camaras.py` solo muestra la cámara 0 | Falta la cámara virtual: cargue v4l2loopback (sección 4, paso 2) y vuelva a conectar el cliente de DroidCam |
+| `modprobe: FATAL: Module v4l2loopback_dc not found` | Es el módulo propio de DroidCam; use el de Ubuntu (`v4l2loopback`, sección 4) |
 | No se oyen las preguntas | Pruebe `paplay temp/voz/pregunta_1.wav`. Revise la salida de audio en Configuración → Sonido |
+| «No se escuchó nada» en `probar_voz.py` | Elija el micrófono con `probar_microfono.py` (sección 4b). Si la voz sobresale menos de x3, baje el volumen de entrada en Configuración → Sonido |
+| `Device index out of range` | El número del micrófono cambió: ponga su nombre en `MICROFONO_INDICE` (sección 4b) |
 | `ImportError: libGL.so.1` | `sudo apt install libgl1` |
