@@ -7,6 +7,10 @@ envía al cuidador un mensaje por Telegram con un clip del momento.
 **Para instalar, ejecutar y entrenar, siga [INSTRUCCIONES.md](INSTRUCCIONES.md) (Windows) o
 [INSTRUCCIONES_LINUX.md](INSTRUCCIONES_LINUX.md) (Linux).**
 
+Para entrenar con videos ya grabados y organizados en carpetas (`caida/`, `no caida/`), ver
+[docs/ENTRENAR_CON_VIDEOS.md](docs/ENTRENAR_CON_VIDEOS.md). La explicación completa del código está en
+[docs/EXPLICACION_CODIGO.md](docs/EXPLICACION_CODIGO.md).
+
 ## Cómo funciona
 
 ```

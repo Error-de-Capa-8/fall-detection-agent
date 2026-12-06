@@ -16,7 +16,8 @@ Una carpeta cuyo nombre empiece por «caida» o «fall» es de caídas; cualquie
 
 ## Pasos
 
-Con el entorno activado (`.\.venv\Scripts\Activate.ps1`), desde la raíz del repositorio:
+Con el entorno activado (Windows: `.\.venv\Scripts\Activate.ps1`; Linux: `source .venv/bin/activate`),
+desde la raíz del repositorio:
 
 ```powershell
 python scripts/importar_carpeta.py --carpeta data-video          # 1. esqueletos, escenas y marcas automáticas
