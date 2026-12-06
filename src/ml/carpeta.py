@@ -184,7 +184,8 @@ def elegir_prueba(lista: pd.DataFrame, fraccion: float, semilla: int) -> pd.Seri
     rng = np.random.default_rng(semilla)
     clase_escena = lista.groupby("escena")["etiqueta"].agg(lambda s: int(round(s.mean())))
     for etiqueta in (0, 1):
-        escenas = clase_escena[clase_escena == etiqueta].index.to_numpy()
+        # copy(): desde pandas 3 el arreglo del índice es de solo lectura y shuffle lo modifica
+        escenas = clase_escena[clase_escena == etiqueta].index.to_numpy().copy()
         rng.shuffle(escenas)
         meta = fraccion * (lista["etiqueta"] == etiqueta).sum()
         acumulado = 0
