@@ -28,6 +28,6 @@ if __name__ == "__main__":
     print("Diga «estoy bien» (tiene 8 segundos)...")
     texto = escucha.escuchar(8)
     if texto is None:
-        print("No se escuchó nada. Revise el micrófono predeterminado de Windows o MICROFONO_INDICE.")
+        print("No se escuchó nada. Revise el micrófono predeterminado del sistema o MICROFONO_INDICE.")
     else:
         print(f"Se entendió: «{texto}» → interpretación: {interpretar(texto)}")

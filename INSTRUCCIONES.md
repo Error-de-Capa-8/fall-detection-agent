@@ -2,6 +2,7 @@
 
 Guía paso a paso para Windows 10/11 con un celular Android conectado por USB.
 Los comandos se escriben en **PowerShell**, dentro de la carpeta del repositorio.
+En Linux, siga primero [INSTRUCCIONES_LINUX.md](INSTRUCCIONES_LINUX.md).
 
 | Paso | Qué se hace | Una sola vez |
 | --- | --- | --- |

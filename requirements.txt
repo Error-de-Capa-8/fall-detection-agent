@@ -1,4 +1,4 @@
-# Python 3.11 o 3.12 en Windows 10/11 (64 bits)
+# Python 3.11 o 3.12 (64 bits), en Windows 10/11 o Linux
 mediapipe==0.10.32        # trae opencv-contrib-python, numpy y matplotlib
 numpy
 pandas
@@ -8,5 +8,5 @@ requests
 imageio-ffmpeg            # ffmpeg incluido: codifica el clip .mp4 y convierte los audios
 edge-tts>=7               # genera una sola vez los audios de las preguntas
 SpeechRecognition>=3.10
-PyAudio>=0.2.14           # acceso al micrófono en Windows
+PyAudio>=0.2.14           # micrófono (en Linux necesita portaudio19-dev)
 pytest

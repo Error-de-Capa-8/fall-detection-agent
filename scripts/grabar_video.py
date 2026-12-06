@@ -15,7 +15,6 @@ Uso:
 """
 import argparse
 import csv
-import sys
 import time
 from datetime import datetime
 
@@ -25,6 +24,7 @@ import _raiz  # noqa: F401
 
 from src.config import CONFIG, DIR_VIDEOS, RUTA_ETIQUETAS
 from src.ml.ventanas import COLUMNAS_ETIQUETAS
+from src.vision.camara import backend_camara
 
 
 def main() -> None:
@@ -35,8 +35,7 @@ def main() -> None:
     parser.add_argument("--camara", type=int, default=CONFIG.camara_indice)
     args = parser.parse_args()
 
-    backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-    cap = cv2.VideoCapture(args.camara, backend)
+    cap = cv2.VideoCapture(args.camara, backend_camara())
     if not cap.isOpened():
         raise SystemExit(f"No se pudo abrir la cámara {args.camara}. Revise DroidCam.")
 

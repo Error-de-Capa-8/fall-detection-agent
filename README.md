@@ -4,7 +4,8 @@ Un programa en Python vigila con la cámara de un celular, conectado por USB al 
 o con movilidad reducida. Si detecta una posible caída, le pregunta en voz alta si está bien y, si no responde,
 envía al cuidador un mensaje por Telegram con un clip del momento.
 
-**Para instalar, ejecutar y entrenar, siga [INSTRUCCIONES.md](INSTRUCCIONES.md).**
+**Para instalar, ejecutar y entrenar, siga [INSTRUCCIONES.md](INSTRUCCIONES.md) (Windows) o
+[INSTRUCCIONES_LINUX.md](INSTRUCCIONES_LINUX.md) (Linux).**
 
 ## Cómo funciona
 

@@ -63,8 +63,10 @@ class Voz:
             import winsound
 
             winsound.PlaySound(str(ruta), winsound.SND_FILENAME)
-        else:  # para desarrollo fuera de Windows
-            for reproductor in (["aplay", "-q"], ["afplay"]):
+        else:
+            # Linux: PipeWire (pw-play) y PulseAudio (paplay) usan la salida de audio del escritorio;
+            # aplay (ALSA) queda de respaldo. macOS: afplay.
+            for reproductor in (["pw-play"], ["paplay"], ["aplay", "-q"], ["afplay"]):
                 try:
                     subprocess.run([*reproductor, str(ruta)], check=True)
                     return

@@ -12,9 +12,13 @@ import cv2
 import numpy as np
 
 
-def _backend() -> int:
-    # En Windows, DirectShow abre las cámaras virtuales (DroidCam) más rápido.
-    return cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+def backend_camara() -> int:
+    """Backend de OpenCV según el sistema operativo."""
+    if sys.platform == "win32":
+        return cv2.CAP_DSHOW  # DirectShow abre las cámaras virtuales (DroidCam) más rápido
+    if sys.platform.startswith("linux"):
+        return cv2.CAP_V4L2  # DroidCam en Linux crea un dispositivo /dev/videoN (v4l2loopback)
+    return cv2.CAP_ANY
 
 
 def redimensionar(frame: np.ndarray, ancho: int) -> np.ndarray:
@@ -32,7 +36,7 @@ class Camara:
     def __init__(self, indice: int, ancho_proceso: int = 640) -> None:
         self.indice = indice
         self.ancho_proceso = ancho_proceso
-        self._cap = cv2.VideoCapture(indice, _backend())
+        self._cap = cv2.VideoCapture(indice, backend_camara())
         if not self._cap.isOpened():
             raise RuntimeError(
                 f"No se pudo abrir la cámara {indice}. Revise que el cliente de DroidCam "
@@ -57,7 +61,7 @@ def listar_camaras(max_indice: int = 6) -> list[tuple[int, int, int]]:
     """Prueba los índices 0..max_indice y devuelve (índice, ancho, alto) de las que abren."""
     encontradas = []
     for i in range(max_indice + 1):
-        cap = cv2.VideoCapture(i, _backend())
+        cap = cv2.VideoCapture(i, backend_camara())
         if cap.isOpened():
             ok, frame = cap.read()
             if ok and frame is not None:
