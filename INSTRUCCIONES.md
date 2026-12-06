@@ -153,9 +153,10 @@ esqueleto, la probabilidad de caída y el estado del agente.
 > En caso de un fallo al momento de ejecutar python -m src.app debes DESACTIVAR "Contol Inteligente de Aplicaciones"
 > esto bloquea la libreria pandas, ve a "Seguridad de Windows" -> "Control de Aplicaciones y Navegador" -> 
 > "Configuración de Contol Inteligente de Aplicaciones" le das a "Desactivar"
-> Para activarlo de nuevo se debe REINSTALAR Windows, es un paso sin retorno. 
+> para activarlo de nuevo se debe REINSTALAR Widows, es un paso sin retorno.
 
-> En caso de que sigua fallando al momento de ejecutar python -m src.app debes verificar que el proyecto NO este en una carpeta con tildes u otros caracteres especiales
+> En caso de que sigua fallando al momento de ejecutar python -m src.app debes verificar que el proyecto 
+> NO este en una carpeta con tildes u otros caracteres especiales
 
 | Tecla | Acción |
 | --- | --- |
