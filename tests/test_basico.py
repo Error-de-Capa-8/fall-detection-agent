@@ -81,11 +81,37 @@ def test_falsas_alarmas_por_hora():
 
 
 def test_interpretar_respuestas():
+    # Sin palabra clave: solo cancelan frases completas
     assert interpretar("Sí, estoy bien") == "bien"
+    assert interpretar("sí") is None          # antes cancelaba: lo dice cualquier televisor
+    assert interpretar("muy bien") is None
     assert interpretar("no estoy bien") == "ayuda"
+    assert interpretar("no me siento bien") == "ayuda"
     assert interpretar("¡Ayuda!") == "ayuda"
+    assert interpretar("ayúdame") == "ayuda"
     assert interpretar("me caí") == "ayuda"
     assert interpretar("hola") is None
+
+
+def test_interpretar_con_palabra_clave():
+    assert interpretar("naranja", "naranja") == "bien"
+    assert interpretar("Naranja, estoy bien", "naranja") == "bien"
+    assert interpretar("estoy bien", "naranja") is None              # sin la palabra no cancela
+    assert interpretar("sí, muy bien, todo bien", "naranja") is None  # lo que diría una televisión
+    assert interpretar("manzana", "naranja") is None                  # otra palabra
+    assert interpretar("ayuda", "naranja") == "ayuda"                 # pedir ayuda siempre avisa
+    assert interpretar("naranja, no me siento bien", "naranja") == "ayuda"
+
+
+def test_palabras_clave_distintas_y_con_audio():
+    import random
+
+    from src.alerts.voz import FRASES, elegir_palabras
+
+    palabras = elegir_palabras(3, random.Random(0))
+    assert len(set(palabras)) == 3
+    assert all(f"palabra_{p}" in FRASES for p in palabras)
+    assert len(elegir_palabras(20, random.Random(1))) == 20
 
 
 def test_angulo_torso_distingue_caer_de_sentarse():

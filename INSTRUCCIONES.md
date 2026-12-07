@@ -167,8 +167,11 @@ esqueleto, la probabilidad de caída y el estado del agente.
 
 **Qué pasa ante una posible caída:** primero espera 1 segundo y mira la postura (estado CONFIRMANDO). Si el
 torso sigue erguido, por ejemplo porque la persona se sentó, descarta la alarma sin preguntar. Si quedó
-inclinada o salió del cuadro, pregunta hasta 3 veces por el altavoz si la persona está bien.
-Si responde «estoy bien» (o se pulsa el botón), vuelve a monitorear. Si dice «ayuda» o no responde, envía al
+inclinada o salió del cuadro, pregunta hasta 3 veces por el altavoz si la persona está bien. Cada pregunta
+termina con una **palabra al azar** (por ejemplo «naranja»), que también aparece en la pantalla: para cancelar
+hay que decir esa palabra (o pulsar el botón o la tecla C). Así la televisión no puede cancelar una caída real.
+«Ayuda», «no me siento bien» o «me caí» envían la alerta de inmediato.
+Si dice la palabra pedida (o se pulsa el botón), vuelve a monitorear. Si dice «ayuda» o no responde, envía al
 cuidador un mensaje por Telegram con un clip de unos 12 segundos y espera 60 segundos antes de volver a vigilar.
 Cada alerta queda registrada en `temp/alertas.log` y los clips en `temp/clips/`.
 

@@ -118,7 +118,8 @@ número, porque el nombre no cambia:
 MICROFONO_INDICE=Mic1
 ```
 
-Luego compruebe con `python scripts/probar_voz.py`: debe decir `Se entendió: «estoy bien» → interpretación: bien`.
+Luego compruebe con `python scripts/probar_voz.py`: diga la palabra que pide (por ejemplo «naranja»); debe
+terminar con `→ interpretación: bien`.
 
 > **Alternativa sin DroidCam:** `scrcpy` 2.2 o más reciente puede enviar la cámara del celular a una cámara virtual
 > (`scrcpy --video-source=camera --v4l2-sink=/dev/videoN`). También necesita v4l2loopback.

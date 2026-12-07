@@ -82,6 +82,9 @@ class Config:
     intentos: int = _int("INTENTOS", 3)
     espera_respuesta_s: float = _float("ESPERA_RESPUESTA_S", 6)
     idioma_voz: str = _texto("IDIOMA_VOZ", "es-CO")
+    # Palabra clave: solo se cancela diciendo una palabra al azar que se pide en cada pregunta
+    # (la televisión no la dice). 0 = cancelar con una frase completa como «estoy bien».
+    palabra_clave: bool = _int("PALABRA_CLAVE", 1) == 1
     microfono_indice: str = _texto("MICROFONO_INDICE")  # vacío = micrófono predeterminado
     voz_tts: str = _texto("VOZ_TTS", "es-CO-SalomeNeural")
 

@@ -12,8 +12,13 @@ import re
 import sys
 import unicodedata
 
-FRASES_AYUDA = ["ayuda", "auxilio", "socorro", "no estoy bien", "me cai", "me duele"]
-FRASES_BIEN = ["estoy bien", "todo bien", "bien", "si", "tranquilo", "no paso nada", "no pasa nada", "cancelar"]
+FRASES_AYUDA = [
+    "ayuda", "ayudame", "ayudenme", "auxilio", "socorro", "no estoy bien", "no me siento bien",
+    "me siento mal", "estoy mal", "me cai", "me duele", "me lastime",
+]
+# Solo frases completas. Palabras sueltas como «sí» o «bien» las dice cualquier televisor o
+# conversación y podían cancelar una caída real.
+FRASES_BIEN = ["estoy bien", "todo bien", "todo esta bien", "no me paso nada", "no paso nada", "no pasa nada"]
 
 
 def normalizar(texto: str) -> str:
@@ -22,11 +27,19 @@ def normalizar(texto: str) -> str:
     return re.sub(r"[^a-zñ ]+", " ", sin_tildes).strip()
 
 
-def interpretar(texto: str) -> str | None:
-    """Devuelve "ayuda", "bien" o None. Se revisa primero la ayuda: «no estoy bien» contiene «bien»."""
+def interpretar(texto: str, palabra: str | None = None) -> str | None:
+    """Devuelve "ayuda", "bien" o None.
+
+    Siempre se revisa primero la ayuda («no estoy bien» contiene «estoy bien»): ante la duda,
+    es mejor avisar al cuidador que cancelar una caída real.
+    Con `palabra` (la palabra clave de la pregunta), solo cancela si se oye esa palabra, así la
+    televisión u otra conversación no cancelan la alerta. Sin palabra, exige una frase completa.
+    """
     n = f" {normalizar(texto)} "
     if any(f" {f} " in n for f in FRASES_AYUDA):
         return "ayuda"
+    if palabra is not None:
+        return "bien" if f" {normalizar(palabra)} " in n else None
     if any(f" {f} " in n for f in FRASES_BIEN):
         return "bien"
     return None

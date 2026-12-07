@@ -157,7 +157,8 @@ class Aplicacion:
         self.grabacion = GrabacionEvento(self.buffer.congelar(), t + self.cfg.post_evento_s)
         self.cancelado.clear()
         self.verificador = Verificador(
-            self.voz, self.escucha, self.cfg.intentos, self.cfg.espera_respuesta_s, self.cancelado
+            self.voz, self.escucha, self.cfg.intentos, self.cfg.espera_respuesta_s, self.cancelado,
+            usar_palabra=self.cfg.palabra_clave,
         )
         self.verificador.start()
         self.estado = VERIFICANDO
@@ -290,6 +291,13 @@ class Aplicacion:
             self.boton = (x1, y1, x2, y2)
             cv2.rectangle(img, (x1, y1), (x2, y2), (80, 170, 60), -1)
             cv2.putText(img, "ESTOY BIEN (C)", (x1 + 28, y1 + 36), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+            palabra = self.verificador.palabra if self.verificador is not None else None
+            if palabra:  # también escrita, por si la persona no oye bien
+                texto = f"Diga: {_ascii(palabra).upper()}"
+                (tw, th), _ = cv2.getTextSize(texto, cv2.FONT_HERSHEY_SIMPLEX, 1.1, 3)
+                xt, yt = (ancho - tw) // 2, y1 - 20
+                cv2.rectangle(img, (xt - 10, yt - th - 10), (xt + tw + 10, yt + 10), (30, 30, 30), -1)
+                cv2.putText(img, texto, (xt, yt), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 220, 255), 3)
         else:
             self.boton = (0, 0, 0, 0)
 
