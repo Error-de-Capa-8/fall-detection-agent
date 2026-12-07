@@ -8,7 +8,8 @@ envía al cuidador un mensaje por Telegram con un clip del momento.
 [INSTRUCCIONES_LINUX.md](INSTRUCCIONES_LINUX.md) (Linux).**
 
 Para entrenar con videos ya grabados y organizados en carpetas (`caida/`, `no caida/`), ver
-[docs/ENTRENAR_CON_VIDEOS.md](docs/ENTRENAR_CON_VIDEOS.md). La explicación completa del código está en
+[docs/ENTRENAR_CON_VIDEOS.md](docs/ENTRENAR_CON_VIDEOS.md). Para entrenar un segundo modelo con videos largos
+etiquetados por OmniFall (UP-Fall, Multiple Cameras Fall), ver [docs/ENTRENAR_CON_OMNIFALL.md](docs/ENTRENAR_CON_OMNIFALL.md). La explicación completa del código está en
 [docs/EXPLICACION_CODIGO.md](docs/EXPLICACION_CODIGO.md).
 
 ## Cómo funciona

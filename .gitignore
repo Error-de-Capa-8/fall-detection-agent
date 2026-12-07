@@ -26,6 +26,7 @@ __pycache__/
 *.wav
 *.zip
 data-video/
+data/omnifall/
 data/raw/
 temp/
 

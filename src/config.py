@@ -42,18 +42,24 @@ def _texto(nombre: str, defecto: str = "") -> str:
 
 
 # ---------------------------------------------------------------- rutas
+# EXPERIMENTO permite tener varios modelos entrenados con datos distintos sin que se pisen:
+# con EXPERIMENTO=omnifall, las etiquetas, la tabla de ventanas, el modelo y los reportes
+# usan archivos propios (…_omnifall). Vacío = los archivos de siempre.
+EXPERIMENTO = os.environ.get("EXPERIMENTO", "").strip()
+_SUFIJO = f"_{EXPERIMENTO}" if EXPERIMENTO else ""
+
 DIR_MODELOS = RAIZ / "models"
-RUTA_MODELO = DIR_MODELOS / "modelo_caidas.joblib"
+RUTA_MODELO = DIR_MODELOS / f"modelo_caidas{_SUFIJO}.joblib"
 RUTA_MODELO_POSE = DIR_MODELOS / "pose_landmarker_lite.task"
 DIR_VOZ = RAIZ / "temp" / "voz"
 DIR_CLIPS = RAIZ / "temp" / "clips"
 RUTA_LOG_ALERTAS = RAIZ / "temp" / "alertas.log"
 
 DIR_VIDEOS = RAIZ / "data" / "raw" / "videos"
-RUTA_ETIQUETAS = RAIZ / "data" / "etiquetas.csv"  # se sube a Git; los videos no
+RUTA_ETIQUETAS = RAIZ / "data" / f"etiquetas{_SUFIJO}.csv"  # se sube a Git; los videos no
 DIR_ESQUELETOS = RAIZ / "data" / "processed" / "esqueletos"
-RUTA_VENTANAS = RAIZ / "data" / "processed" / "ventanas.csv"
-DIR_REPORTES = RAIZ / "reports"
+RUTA_VENTANAS = RAIZ / "data" / "processed" / f"ventanas{_SUFIJO}.csv"
+DIR_REPORTES = RAIZ / "reports" / EXPERIMENTO if EXPERIMENTO else RAIZ / "reports"
 
 
 @dataclass(frozen=True)
