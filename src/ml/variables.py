@@ -40,6 +40,29 @@ def _media_segura(x: np.ndarray) -> float:
     return float(x.mean()) if len(x) else 0.0
 
 
+def angulo_torso(esqueletos: np.ndarray, aspecto: float) -> np.ndarray:
+    """Inclinación del torso en cada frame: 0° = de pie o sentado erguido, 90° = acostado.
+
+    Es la misma medida de `angulo_torso_*`. Devuelve NaN en los frames sin persona o en los
+    que no se ve al menos un hombro y una cadera.
+    """
+    e = np.asarray(esqueletos, dtype=float)
+    if e.ndim != 3 or len(e) == 0:
+        return np.empty(0)
+    puntos = e[:, :, :2].copy()
+    puntos[..., 0] *= aspecto  # x e y en las mismas unidades
+    hombros = (puntos[:, HOMBRO_IZQ] + puntos[:, HOMBRO_DER]) / 2
+    caderas = (puntos[:, CADERA_IZQ] + puntos[:, CADERA_DER]) / 2
+    torso = hombros - caderas
+    angulo = np.degrees(np.arctan2(np.abs(torso[:, 0]), -torso[:, 1]))
+    with np.errstate(invalid="ignore"):
+        visible = (np.fmax(e[:, HOMBRO_IZQ, 3], e[:, HOMBRO_DER, 3]) > 0.5) & (
+            np.fmax(e[:, CADERA_IZQ, 3], e[:, CADERA_DER, 3]) > 0.5
+        )
+    angulo[~visible] = np.nan
+    return angulo
+
+
 def variables_ventana(
     t: np.ndarray, esqueletos: np.ndarray, aspecto: float, ventana_s: float, post_s: float
 ) -> np.ndarray | None:

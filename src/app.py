@@ -5,7 +5,11 @@ Ejecutar desde la raíz del repositorio:
     python -m src.app
 
 Estados del agente (Semanas 1 y 2: agente basado en modelo):
-    MONITOREO → VERIFICANDO → ALERTA → COOLDOWN → MONITOREO
+    MONITOREO → CONFIRMANDO → VERIFICANDO → ALERTA → COOLDOWN → MONITOREO
+
+    CONFIRMANDO: el modelo vio una posible caída; se espera CONFIRMAR_S segundos y se
+    mira la postura. Si el torso sigue erguido (se sentó, se agachó), se descarta y se
+    vuelve a MONITOREO sin preguntar. Si quedó inclinado o salió del cuadro, se pregunta.
 
 Teclas en la ventana:
     C  cancelar la verificación («estoy bien»), igual que el botón en pantalla
@@ -36,13 +40,17 @@ from src.config import (
     RUTA_MODELO_POSE,
 )
 from src.ml.detector import DetectorCaidas, VentanaDeslizante
+from src.ml.variables import angulo_torso
 from src.vision.buffer import BufferVideo, GrabacionEvento, exportar_mp4
 from src.vision.camara import Camara
 from src.vision.pose import DetectorPose, dibujar_esqueleto
 
-MONITOREO, VERIFICANDO, ALERTA, COOLDOWN = "MONITOREO", "VERIFICANDO", "ALERTA", "COOLDOWN"
+MONITOREO, CONFIRMANDO, VERIFICANDO, ALERTA, COOLDOWN = (
+    "MONITOREO", "CONFIRMANDO", "VERIFICANDO", "ALERTA", "COOLDOWN"
+)
 COLOR_ESTADO = {
     MONITOREO: (80, 170, 60),
+    CONFIRMANDO: (0, 220, 220),
     VERIFICANDO: (0, 170, 255),
     ALERTA: (40, 40, 220),
     COOLDOWN: (160, 120, 60),
@@ -96,6 +104,8 @@ class Aplicacion:
         self.estado = MONITOREO
         self.prob: float | None = None
         self.prob_evento = 0.0
+        self.t_candidato = 0.0
+        self.prob_candidato = 0.0
         self.t_ultima_pred = 0.0
         self.grabacion: GrabacionEvento | None = None
         self.verificador: Verificador | None = None
@@ -115,6 +125,32 @@ class Aplicacion:
         x1, y1, x2, y2 = self.boton
         if evento == cv2.EVENT_LBUTTONDOWN and self.estado == VERIFICANDO and x1 <= x <= x2 and y1 <= y <= y2:
             self.cancelado.set()
+
+    def _iniciar_confirmacion(self, t: float, prob: float) -> None:
+        self.t_candidato = t
+        self.prob_candidato = prob
+        self.estado = CONFIRMANDO
+        self.mensaje = f"Posible caida (P={prob:.2f}). Revisando la postura..."
+
+    def _confirmar_postura(self, t: float, aspecto: float) -> None:
+        """Decide si la posible caída fue real mirando el torso en la segunda mitad de la espera."""
+        tiempos, esqueletos = self.ventana.arreglos()
+        desde = t - self.cfg.confirmar_s / 2
+        angulos = angulo_torso(esqueletos[tiempos >= desde], aspecto) if len(tiempos) else np.empty(0)
+        angulos = angulos[np.isfinite(angulos)]
+        hora = f"{datetime.now():%H:%M:%S}"
+        if len(angulos) < 3:
+            # No se ve bien a la persona: pudo caer fuera del cuadro o quedar tapada. Mejor preguntar.
+            print(f"[{hora}] Posible caída y la persona no se ve bien: se pregunta por si acaso.")
+            self._iniciar_verificacion(t, self.prob_candidato)
+            return
+        inclinacion = float(np.median(angulos))
+        if inclinacion >= self.cfg.angulo_suelo:
+            print(f"[{hora}] Torso inclinado {inclinacion:.0f}°: se confirma la posible caída.")
+            self._iniciar_verificacion(t, self.prob_candidato)
+        else:
+            print(f"[{hora}] Descartada (P={self.prob_candidato:.2f}): torso erguido, {inclinacion:.0f}°.")
+            self._volver_a_monitoreo(f"Descartada: torso erguido ({inclinacion:.0f} grados)")
 
     def _iniciar_verificacion(self, t: float, prob: float) -> None:
         self.prob_evento = prob
@@ -179,7 +215,19 @@ class Aplicacion:
                 self.t_ultima_pred = t
                 self.prob = self.detector.probabilidad(*self.ventana.arreglos(), aspecto)
                 if self.prob is not None and self.prob >= self.detector.umbral:
-                    self._iniciar_verificacion(t, self.prob)
+                    if self.cfg.confirmar_s > 0:
+                        self._iniciar_confirmacion(t, self.prob)
+                    else:
+                        self._iniciar_verificacion(t, self.prob)
+
+        elif self.estado == CONFIRMANDO:
+            if t - self.t_ultima_pred >= self.cfg.paso_s:
+                self.t_ultima_pred = t
+                self.prob = self.detector.probabilidad(*self.ventana.arreglos(), aspecto)
+                if self.prob is not None:
+                    self.prob_candidato = max(self.prob_candidato, self.prob)
+            if t - self.t_candidato >= self.cfg.confirmar_s:
+                self._confirmar_postura(t, aspecto)
 
         elif self.estado == VERIFICANDO and not self.verificador.is_alive():
             resultado = self.verificador.resultado

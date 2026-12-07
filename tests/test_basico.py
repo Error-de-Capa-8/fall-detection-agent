@@ -12,7 +12,7 @@ from sinteticos import ASPECTO, secuencia  # noqa: E402
 from src.alerts.escucha import interpretar  # noqa: E402
 from src.ml.evaluacion import falsas_alarmas_por_hora, metricas, umbral_por_costo  # noqa: E402
 from src.ml.linea_base import LineaBaseHeuristica  # noqa: E402
-from src.ml.variables import NOMBRES_VARIABLES, variables_ventana  # noqa: E402
+from src.ml.variables import NOMBRES_VARIABLES, angulo_torso, variables_ventana  # noqa: E402
 from src.ml.ventanas import GRIS, etiquetar, ventanas_de_video  # noqa: E402
 
 
@@ -86,3 +86,17 @@ def test_interpretar_respuestas():
     assert interpretar("¡Ayuda!") == "ayuda"
     assert interpretar("me caí") == "ayuda"
     assert interpretar("hola") is None
+
+
+def test_angulo_torso_distingue_caer_de_sentarse():
+    # La confirmación de postura de la app usa esta medida: tras caer el torso queda inclinado,
+    # tras sentarse queda erguido.
+    def final(tipo):
+        t, e, (_, fin) = secuencia(tipo)
+        return float(np.nanmedian(angulo_torso(e[t >= fin + 0.5], ASPECTO)))
+    assert final("caida") > 60
+    assert final("sentarse") < 45
+    assert final("de_pie") < 20
+    t, e, _ = secuencia("de_pie")
+    e[:] = np.nan
+    assert np.isnan(angulo_torso(e[:10], ASPECTO)).all()

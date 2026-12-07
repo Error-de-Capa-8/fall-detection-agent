@@ -21,7 +21,9 @@ Celular (DroidCam por USB)
                                             └─ sin respuesta o «ayuda» ─> Capa 3 · Alerta: clip .mp4 por Telegram
 ```
 
-Estados del agente: `MONITOREO → VERIFICANDO → ALERTA → COOLDOWN → MONITOREO`.
+Estados del agente: `MONITOREO → CONFIRMANDO → VERIFICANDO → ALERTA → COOLDOWN → MONITOREO`.
+En CONFIRMANDO espera 1 s y revisa la postura: si el torso sigue erguido (por ejemplo, la persona se sentó),
+descarta la alarma sin preguntar.
 
 ## Estructura del repositorio
 

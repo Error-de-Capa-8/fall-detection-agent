@@ -165,7 +165,9 @@ esqueleto, la probabilidad de caída y el estado del agente.
 | **C** o botón **ESTOY BIEN** | Cancela la verificación |
 | **Q** | Salir |
 
-**Qué pasa ante una posible caída:** el sistema pregunta hasta 3 veces por el altavoz si la persona está bien.
+**Qué pasa ante una posible caída:** primero espera 1 segundo y mira la postura (estado CONFIRMANDO). Si el
+torso sigue erguido, por ejemplo porque la persona se sentó, descarta la alarma sin preguntar. Si quedó
+inclinada o salió del cuadro, pregunta hasta 3 veces por el altavoz si la persona está bien.
 Si responde «estoy bien» (o se pulsa el botón), vuelve a monitorear. Si dice «ayuda» o no responde, envía al
 cuidador un mensaje por Telegram con un clip de unos 12 segundos y espera 60 segundos antes de volver a vigilar.
 Cada alerta queda registrada en `temp/alertas.log` y los clips en `temp/clips/`.
@@ -284,7 +286,7 @@ sintéticos, sin cámara.
 | `pip install` falla en PyAudio | Use Python 3.11 o 3.12 de 64 bits y actualice pip. |
 | No entiende «estoy bien» | Hable cerca del micrófono; el reconocimiento necesita internet. Siempre queda el botón o la tecla C. |
 | No llega la alerta | Corra `probar_telegram.py`. El cuidador debe haberle escrito `/start` al bot. |
-| Demasiadas falsas alarmas | Grabe más actividades parecidas a una caída y reentrene, o suba el umbral con `--umbral`. |
+| Demasiadas falsas alarmas | Suba el umbral con `--umbral 0.4` (mire la barra P(caída) al sentarse) o suba `ANGULO_SUELO` en `.env`. A largo plazo: grabe actividades parecidas a una caída y reentrene. |
 | No detecta caídas | Revise que la persona salga completa en el video y que haya buena luz. |
 
 ## 8. Uso de herramientas de IA

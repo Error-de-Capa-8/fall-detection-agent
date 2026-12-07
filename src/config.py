@@ -79,6 +79,11 @@ class Config:
     microfono_indice: str = _texto("MICROFONO_INDICE")  # vacío = micrófono predeterminado
     voz_tts: str = _texto("VOZ_TTS", "es-CO-SalomeNeural")
 
+    # Confirmación de postura (evita alarmas al sentarse): tras una posible caída se espera
+    # CONFIRMAR_S segundos y se mira la inclinación del torso. Si sigue erguido, se descarta.
+    confirmar_s: float = _float("CONFIRMAR_S", 1.0)    # 0 = preguntar de inmediato (sin confirmar)
+    angulo_suelo: float = _float("ANGULO_SUELO", 45)   # inclinación mínima del torso: 0° de pie, 90° acostado
+
     # Alerta
     cooldown_s: float = _float("COOLDOWN_S", 60)
     telegram_token: str = _texto("TELEGRAM_BOT_TOKEN")
