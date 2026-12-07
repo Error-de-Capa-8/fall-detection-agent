@@ -278,13 +278,15 @@ def main() -> None:
         rutas = sorted({f["path"] for f in filas})
         indice = indexar(Path(args.videos) / dataset)
         encontrados = {r: buscar(r, indice) for r in rutas}
-        faltan = [r for r, c in encontrados.items() if c is None]
+        ya_extraidos = {r for r in rutas if (DIR_ESQUELETOS / f"{nombre_salida(dataset, r)}.npz").exists()}
+        faltan = [r for r, c in encontrados.items() if c is None and r not in ya_extraidos]
         sujetos = sorted({f["subject"] for f in filas}, key=lambda s: int(s) if s.lstrip("-").isdigit() else 0)
-        print(f"\n{dataset}: {len(rutas)} videos en las etiquetas · encontrados {len(rutas) - len(faltan)} · "
+        print(f"\n{dataset}: {len(rutas)} videos en las etiquetas · ya extraídos {len(ya_extraidos)} · "
+              f"por extraer {sum(1 for r, c in encontrados.items() if c is not None and r not in ya_extraidos)} · "
               f"faltan {len(faltan)} · sujetos {len(sujetos)} · de prueba {len([r for r in rutas if r in prueba])}")
         if faltan:
             print(f"  ejemplos que faltan: {faltan[:3]}")
-            if len(faltan) == len(rutas):
+            if len(faltan) == len(rutas) and not ya_extraidos:
                 print(f"  Revise que la descarga esté en {Path(args.videos) / dataset}")
         por_dataset[dataset] = (filas, prueba)
         for r, c in encontrados.items():
@@ -294,7 +296,8 @@ def main() -> None:
         trabajos = trabajos[: args.limite]
     if args.solo_revisar:
         return
-    if not trabajos:
+    hay_extraidos = any(DIR_ESQUELETOS.glob("omnifall__*.npz"))
+    if not trabajos and not hay_extraidos:
         raise SystemExit("\nNo se encontró ningún video. Revise la carpeta de descargas.")
 
     asegurar_modelo_pose(RUTA_MODELO_POSE)
@@ -315,7 +318,9 @@ def main() -> None:
                     resta = (time.time() - inicio) / k * (len(tareas) - k)
                     print(f"  {k}/{len(tareas)} videos · faltan ~{resta / 60:.0f} min")
 
-    hechos = {nombre_salida(d, r) for d, r, _ in trabajos
+    # Todo lo ya extraído entra en las etiquetas, aunque su video ya se haya borrado
+    # (así se puede descargar por partes: extraer, borrar los videos y seguir con otra parte).
+    hechos = {nombre_salida(d, r) for d, (filas, _) in por_dataset.items() for r in {f["path"] for f in filas}
               if (DIR_ESQUELETOS / f"{nombre_salida(d, r)}.npz").exists()}
     salida = []
     for dataset, (filas, prueba) in por_dataset.items():

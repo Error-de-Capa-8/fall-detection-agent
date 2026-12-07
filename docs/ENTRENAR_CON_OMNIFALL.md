@@ -28,6 +28,15 @@ Ninguno de los dos está en los clips del equipo, así que no hay riesgo de repe
 Revise cuánto espacio libre hay: `df -h ~` (Linux) o el Explorador de archivos (Windows). UP-Fall son
 imágenes y ocupa bastante; si hay poco espacio, descargue solo la **cámara 1** y algunos sujetos.
 
+**Con poco espacio, por partes.** Después de extraer los esqueletos, los videos ya no hacen falta (un
+esqueleto pesa unos cientos de KB). Se puede repetir este ciclo:
+
+1. Descargar una parte (por ejemplo Multiple Cameras Fall, o 3 sujetos de UP-Fall).
+2. Correr `importar_omnifall.py` (paso 4).
+3. Borrar los videos o zips de esa parte y descargar la siguiente.
+
+El script recuerda lo ya extraído: las etiquetas incluyen todo lo extraído aunque sus videos ya no estén.
+
 ## 2. Descargar los videos
 
 Todo va dentro de `data/omnifall/videos/`, una carpeta por dataset. La carpeta `data/omnifall/` está en
