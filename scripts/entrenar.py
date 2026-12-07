@@ -101,7 +101,7 @@ def main() -> None:
     parser.add_argument("--curva-aprendizaje", action="store_true", help="también dibuja la curva de aprendizaje")
     args = parser.parse_args()
 
-    df = pd.read_csv(RUTA_VENTANAS)
+    df = pd.read_csv(RUTA_VENTANAS, dtype={"persona": str, "video": str, "split": str})
     entrenamiento = df[df["split"] == "entrenamiento"].reset_index(drop=True)
     X = entrenamiento[NOMBRES_VARIABLES]
     y = entrenamiento["etiqueta"].to_numpy()

@@ -356,10 +356,19 @@ def main() -> None:
         salida.extend(filas_proyecto(dataset, filas, prueba, hechos))
     if not salida:
         raise SystemExit("No hay esqueletos para escribir etiquetas.")
+    # Los videos propios grabados con grabar_video.py (EXPERIMENTO=omnifall) se guardan en este mismo
+    # archivo: se conservan al reescribirlo.
+    propias = []
+    if Path(args.salida).exists():
+        with open(args.salida, encoding="utf-8") as f:
+            propias = [{c: r.get(c) or "" for c in COLUMNAS_ETIQUETAS} for r in csv.DictReader(f)
+                       if not (r.get("video") or "").startswith("omnifall__")]
     with open(args.salida, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNAS_ETIQUETAS)
         w.writeheader()
-        w.writerows(salida)
+        w.writerows(salida + propias)
+    if propias:
+        print(f"Se conservaron {len(propias)} filas de videos propios (grabar_video.py).")
 
     videos = {s["video"]: s for s in salida}
     print(f"\nGuardado {args.salida}: {len(videos)} videos, "

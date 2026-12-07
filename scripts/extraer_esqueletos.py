@@ -22,6 +22,9 @@ def extraer(ruta_video, ruta_salida) -> None:
     cap = cv2.VideoCapture(str(ruta_video))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     cada = max(1, round(fps / CONFIG.fps_objetivo))  # se analiza a ~FPS_OBJETIVO, igual que en vivo
+    # grabar_video.py guarda el tiempo real de cada frame junto al video; si existe, se usa ese.
+    ruta_tiempos = ruta_video.with_suffix(".tiempos.npy")
+    tiempos_reales = np.load(ruta_tiempos) if ruta_tiempos.exists() else None
     pose = DetectorPose(RUTA_MODELO_POSE)  # uno nuevo por video: el modo VIDEO exige tiempos crecientes
     tiempos, esqueletos, i, forma = [], [], 0, None
     while True:
@@ -31,7 +34,7 @@ def extraer(ruta_video, ruta_salida) -> None:
         if i % cada == 0:
             frame = redimensionar(frame, CONFIG.ancho_proceso)
             forma = frame.shape[:2]
-            t = i / fps
+            t = float(tiempos_reales[i]) if tiempos_reales is not None and i < len(tiempos_reales) else i / fps
             tiempos.append(t)
             esqueletos.append(pose.procesar(frame, t))
         i += 1
@@ -58,10 +61,10 @@ def main() -> None:
     for video in etiquetas["video"].unique():
         ruta = DIR_VIDEOS / video
         salida = DIR_ESQUELETOS / f"{ruta.stem}.npz"
+        if salida.exists() and not args.forzar:
+            continue  # ya extraído (incluye los de OmniFall, que no están en DIR_VIDEOS)
         if not ruta.exists():
             print(f"  {video}: no está en {DIR_VIDEOS}, se omite")
-            continue
-        if salida.exists() and not args.forzar:
             continue
         extraer(ruta, salida)
     print("Listo.")

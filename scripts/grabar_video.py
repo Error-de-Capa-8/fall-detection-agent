@@ -19,6 +19,7 @@ import time
 from datetime import datetime
 
 import cv2
+import numpy as np
 
 import _raiz  # noqa: F401
 
@@ -39,7 +40,13 @@ def main() -> None:
     if not cap.isOpened():
         raise SystemExit(f"No se pudo abrir la cámara {args.camara}. Revise DroidCam.")
 
-    # Mide los fps reales de la cámara para que los tiempos marcados coincidan con el video.
+    # Mide los fps de la cámara después de calentarla: los primeros frames llegan irregulares y
+    # medirlos ahí daba fps equivocados. Estos fps solo se usan para el encabezado del video; los
+    # tiempos de verdad se guardan frame a frame (ver más abajo).
+    print("Calentando la cámara...")
+    fin_calentamiento = time.monotonic() + 1.5
+    while time.monotonic() < fin_calentamiento:
+        cap.read()
     print("Midiendo la cámara...")
     t0, n = time.monotonic(), 0
     while n < 30:
@@ -53,15 +60,20 @@ def main() -> None:
     nombre = f"{args.persona}_{args.actividad}_{datetime.now():%Y%m%d_%H%M%S}.mp4"
     escritor = cv2.VideoWriter(str(DIR_VIDEOS / nombre), cv2.VideoWriter_fourcc(*"mp4v"), fps, (ancho, alto))
 
-    caidas, inicio, escritos = [], None, 0
-    print(f"Grabando {nombre} a {fps:.1f} fps. I = inicio de caída, F = fin, Q = terminar.")
+    caidas, inicio, escritos, tiempos, t_inicio = [], None, 0, [], None
+    print(f"Grabando {nombre} a ~{fps:.1f} fps. I = inicio de caída, F = fin, Q = terminar.")
     while True:
         ok, frame = cap.read()
         if not ok:
             continue
+        ahora = time.monotonic()
+        if t_inicio is None:
+            t_inicio = ahora
         escritor.write(frame)
         escritos += 1
-        t_video = escritos / fps
+        # Tiempo real de cada frame (no frames / fps): la cámara no siempre entrega los mismos fps.
+        t_video = ahora - t_inicio
+        tiempos.append(t_video)
 
         vista = frame.copy()
         cv2.circle(vista, (20, 20), 8, (0, 0, 255), -1)
@@ -81,11 +93,22 @@ def main() -> None:
             caidas.append((round(inicio, 2), round(t_video, 2)))
             inicio = None
         elif tecla == ord("q"):
+            if inicio is not None:
+                # Antes la caída abierta se perdía y el video quedaba como «sin caída».
+                caidas.append((round(inicio, 2), round(t_video, 2)))
+                print("Aviso: se terminó con una caída sin marcar el fin (F); se cierra en el último instante.")
             break
 
     escritor.release()
     cap.release()
     cv2.destroyAllWindows()
+
+    # Tiempos reales de cada frame, junto al video: extraer_esqueletos.py los usa en vez de frame / fps.
+    np.save(DIR_VIDEOS / f"{nombre.rsplit('.', 1)[0]}.tiempos.npy", np.array(tiempos))
+    duracion = tiempos[-1] if tiempos else 0.0
+    if escritos > 1 and duracion > 0 and abs((escritos - 1) / duracion - fps) / fps > 0.1:
+        print(f"Aviso: la cámara grabó a {(escritos - 1) / duracion:.1f} fps y no a {fps:.1f}; "
+              "se usan los tiempos reales guardados.")
 
     nuevo = not RUTA_ETIQUETAS.exists()
     RUTA_ETIQUETAS.parent.mkdir(parents=True, exist_ok=True)
@@ -96,7 +119,7 @@ def main() -> None:
             w.writerow(COLUMNAS_ETIQUETAS)
         for ini, fin in caidas or [("", "")]:
             w.writerow([nombre, args.persona, ini, fin, split])
-    print(f"Guardado {nombre} ({escritos / fps:.1f} s) con {len(caidas)} caída(s) marcadas en {RUTA_ETIQUETAS}.")
+    print(f"Guardado {nombre} ({duracion:.1f} s, {split}) con {len(caidas)} caída(s) marcadas en {RUTA_ETIQUETAS}.")
 
 
 if __name__ == "__main__":
