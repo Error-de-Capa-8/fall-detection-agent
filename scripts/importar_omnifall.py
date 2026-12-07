@@ -32,7 +32,8 @@ del resto del equipo:
     EXPERIMENTO=omnifall python -m src.app
 
 Opciones útiles:
-    --camaras 1        en UP-Fall, usar solo la cámara 1 (la mitad de datos y de tiempo)
+    --camaras 1        en UP-Fall, usar solo la cámara 1 (la mitad de datos y de tiempo);
+                       no afecta a los demás datasets
     --limite 20        procesar solo 20 videos, para probar que todo funciona
     --solo-revisar     no extrae nada: dice qué videos encontró y cuáles faltan
 """
@@ -260,7 +261,8 @@ def main() -> None:
     parser.add_argument("--videos", default=str(DIR_OMNIFALL / "videos"),
                         help="carpeta con una subcarpeta por dataset (data/omnifall/videos/<dataset>/...)")
     parser.add_argument("--camaras", nargs="+", type=int, default=None,
-                        help="solo estas cámaras (columna cam de OmniFall), por ejemplo --camaras 1")
+                        help="solo en UP-Fall: usar estas cámaras, por ejemplo --camaras 1. "
+                             "Los demás datasets usan siempre todas sus cámaras")
     parser.add_argument("--procesos", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--limite", type=int, default=0, help="procesar solo N videos (para probar)")
     parser.add_argument("--solo-revisar", action="store_true", help="solo decir qué videos se encontraron")
@@ -273,7 +275,7 @@ def main() -> None:
     trabajos, por_dataset = [], {}
     for dataset in args.datasets:
         filas, prueba = etiquetas_de(dataset)
-        if args.camaras:
+        if args.camaras and dataset == "up_fall":  # UP-Fall trae 2 cámaras del mismo intento
             filas = [f for f in filas if int(f["cam"]) in args.camaras]
         rutas = sorted({f["path"] for f in filas})
         indice = indexar(Path(args.videos) / dataset)
