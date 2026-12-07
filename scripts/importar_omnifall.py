@@ -170,15 +170,18 @@ def _frames_de_imagenes(nombres: list[str], leer, duracion_etiquetas: float | No
     con_hora = all(h is not None for h in horas) and len(nombres) > 1
     t0 = horas[0] if con_hora else 0.0
     fps = len(nombres) / duracion_etiquetas if (not con_hora and duracion_etiquetas) else FPS_IMAGENES
-    ultimo = -1e9
+    # Se toman frames sobre una grilla de 1/FPS_OBJETIVO s. Con imágenes a ~20 fps espaciadas de forma
+    # irregular, exigir una distancia mínima entre frames dejaba solo ~10 fps; la grilla deja ~15, como en vivo.
+    paso = 1.0 / CONFIG.fps_objetivo
+    siguiente = -1e9
     for i, n in enumerate(nombres):
         t = (horas[i] - t0) if con_hora else i / fps
-        if t - ultimo < 0.9 / CONFIG.fps_objetivo:
+        if t < siguiente:
             continue
         frame = cv2.imdecode(np.frombuffer(leer(n), np.uint8), cv2.IMREAD_COLOR)
         if frame is None:
             continue
-        ultimo = t
+        siguiente = max(siguiente + paso, t + 0.5 * paso)
         yield t, frame
 
 
