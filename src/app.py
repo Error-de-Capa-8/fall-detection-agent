@@ -302,6 +302,22 @@ class Aplicacion:
             self.boton = (0, 0, 0, 0)
 
     # ------------------------------------------------------------ bucle principal
+    def _atender_tecla(self, tecla: int, t: float) -> bool:
+        """Actúa según la tecla presionada. Devuelve True si hay que salir.
+
+        Se llama en TODAS las vueltas del ciclo, también cuando el frame se salta para no pasar de
+        FPS_OBJETIVO. Antes, en las vueltas saltadas solo se revisaba Q: cv2.waitKey sacaba la
+        tecla de la cola y C o P se perdían cerca de la mitad de las veces (con la cámara a 30 fps
+        y el análisis a 15), y la persona podía cancelar con C sin que el sistema se enterara.
+        """
+        if tecla in (ord("q"), ord("Q"), 27):  # 27 = Esc
+            return True
+        if tecla in (ord("c"), ord("C")) and self.estado == VERIFICANDO:
+            self.cancelado.set()
+        if tecla in (ord("p"), ord("P")) and self.estado == MONITOREO:
+            self._iniciar_verificacion(t, 1.0)
+        return False
+
     def ejecutar(self) -> None:
         intervalo = 1.0 / self.cfg.fps_objetivo
         t_ultimo = 0.0
@@ -319,7 +335,8 @@ class Aplicacion:
                 fallos = 0
                 t, frame = lectura
                 if t - t_ultimo < intervalo * 0.9:  # limita el trabajo a FPS_OBJETIVO
-                    if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+                    # Aunque el frame se salte, la tecla se atiende completa (C, P y Q).
+                    if self._atender_tecla(cv2.waitKey(1) & 0xFF, t):
                         break
                     continue
                 if t_ultimo:
@@ -338,13 +355,8 @@ class Aplicacion:
                 self._dibujar_panel(vista, t)
                 cv2.imshow(NOMBRE_VENTANA, vista)
 
-                tecla = cv2.waitKey(1) & 0xFF
-                if tecla in (ord("q"), 27):
+                if self._atender_tecla(cv2.waitKey(1) & 0xFF, t):
                     break
-                if tecla == ord("c") and self.estado == VERIFICANDO:
-                    self.cancelado.set()
-                if tecla == ord("p") and self.estado == MONITOREO:
-                    self._iniciar_verificacion(t, 1.0)
                 if cv2.getWindowProperty(NOMBRE_VENTANA, cv2.WND_PROP_VISIBLE) < 1:
                     break
         finally:
