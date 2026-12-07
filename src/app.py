@@ -354,6 +354,9 @@ class Aplicacion:
 
 
 def main() -> None:
+    import faulthandler
+
+    faulthandler.enable()  # si la cámara o el audio fallan en C (Segmentation fault), muestra en qué línea
     parser = argparse.ArgumentParser(description="Agente de detección de caídas")
     parser.add_argument("--camara", type=int, default=None, help="índice de la cámara (por defecto CAMARA_INDICE del .env)")
     parser.add_argument("--umbral", type=str, default="", help="umbral manual de P(caída), por ejemplo 0.6")

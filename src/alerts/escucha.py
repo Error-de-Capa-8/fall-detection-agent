@@ -71,11 +71,29 @@ def sin_avisos_de_audio():
         os.close(copia)
 
 
-def nombres_microfonos() -> list[str]:
-    import speech_recognition as sr
+_PYAUDIO = None
 
-    with sin_avisos_de_audio():
-        return sr.Microphone.list_microphone_names()
+
+def pyaudio_compartido():
+    """Una sola instancia de PyAudio (PortAudio) para toda la sesión.
+
+    SpeechRecognition inicia y cierra PortAudio cada vez que abre el micrófono. En Linux cada
+    inicio prueba JACK y ALSA, y repetirlo muchas veces puede terminar en «Segmentation fault».
+    Además, la lista de dispositivos puede cambiar entre un inicio y otro (13 o 14 micrófonos),
+    así que el número encontrado por nombre podía apuntar a otro dispositivo.
+    """
+    global _PYAUDIO
+    if _PYAUDIO is None:
+        import pyaudio
+
+        with sin_avisos_de_audio():
+            _PYAUDIO = pyaudio.PyAudio()
+    return _PYAUDIO
+
+
+def nombres_microfonos() -> list[str]:
+    pa = pyaudio_compartido()
+    return [pa.get_device_info_by_index(i).get("name") for i in range(pa.get_device_count())]
 
 
 def resolver_microfono(valor: str | int | None) -> int | None:
@@ -125,11 +143,49 @@ class _SinDesfase:
 
 def _microfono_sin_desfase(sr):
     class MicrofonoSinDesfase(sr.Microphone):
+        """Micrófono que usa la instancia compartida de PyAudio (no la inicia ni la cierra cada vez)
+        y le quita el desfase DC a la señal."""
+
+        def __init__(self, device_index: int | None = None, sample_rate: int | None = None,
+                     chunk_size: int = 1024) -> None:
+            # Igual que sr.Microphone.__init__, pero con la instancia compartida: así el número del
+            # micrófono se valida contra la MISMA lista de dispositivos con que se buscó por nombre.
+            self.pyaudio_module = self.get_pyaudio()
+            pa = pyaudio_compartido()
+            cuantos = pa.get_device_count()
+            if device_index is not None and not 0 <= device_index < cuantos:
+                raise ValueError(f"No existe el micrófono {device_index} (hay {cuantos} dispositivos). "
+                                 "Use el nombre en MICROFONO_INDICE, por ejemplo Mic1.")
+            if sample_rate is None:
+                info = (pa.get_device_info_by_index(device_index) if device_index is not None
+                        else pa.get_default_input_device_info())
+                sample_rate = int(info["defaultSampleRate"])
+            self.device_index = device_index
+            self.format = self.pyaudio_module.paInt16  # 16 bits
+            self.SAMPLE_WIDTH = self.pyaudio_module.get_sample_size(self.format)
+            self.SAMPLE_RATE = sample_rate
+            self.CHUNK = chunk_size
+            self.audio = None
+            self.stream = None
+
         def __enter__(self):
-            fuente = super().__enter__()
-            if fuente.stream is not None and fuente.SAMPLE_WIDTH == 2:  # audio de 16 bits
-                fuente.stream = _SinDesfase(fuente.stream)
-            return fuente
+            assert self.stream is None, "el micrófono ya está abierto"
+            self.audio = pyaudio_compartido()
+            flujo = self.audio.open(
+                input_device_index=self.device_index, channels=1, format=self.format,
+                rate=self.SAMPLE_RATE, frames_per_buffer=self.CHUNK, input=True,
+            )
+            self.stream = sr.Microphone.MicrophoneStream(flujo)
+            if self.SAMPLE_WIDTH == 2:  # audio de 16 bits
+                self.stream = _SinDesfase(self.stream)
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            try:
+                if self.stream is not None:
+                    self.stream.close()
+            finally:
+                self.stream = None  # PortAudio queda abierto para la próxima vez
 
     return MicrofonoSinDesfase
 

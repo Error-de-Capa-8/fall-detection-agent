@@ -13,6 +13,9 @@ from src.alerts.voz import Voz, elegir_palabras, generar_audios
 from src.config import CONFIG, DIR_VOZ
 
 if __name__ == "__main__":
+    import faulthandler
+
+    faulthandler.enable()  # si el audio falla en C (Segmentation fault), muestra en qué línea
     parser = argparse.ArgumentParser()
     parser.add_argument("--forzar", action="store_true")
     args = parser.parse_args()
