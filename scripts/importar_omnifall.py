@@ -161,7 +161,7 @@ def hora_de(nombre: str) -> float | None:
     return t + (float("0." + frac) if frac else 0.0)
 
 
-def _frames_de_imagenes(nombres: list[str], leer):
+def _frames_de_imagenes(nombres: list[str], leer, duracion_etiquetas: float | None = None):
     """Recorre imágenes ordenadas y entrega (t, frame) a ~FPS_OBJETIVO con la hora real si existe."""
     import cv2
 
@@ -169,9 +169,10 @@ def _frames_de_imagenes(nombres: list[str], leer):
     horas = [hora_de(Path(n).name) for n in nombres]
     con_hora = all(h is not None for h in horas) and len(nombres) > 1
     t0 = horas[0] if con_hora else 0.0
+    fps = len(nombres) / duracion_etiquetas if (not con_hora and duracion_etiquetas) else FPS_IMAGENES
     ultimo = -1e9
     for i, n in enumerate(nombres):
-        t = (horas[i] - t0) if con_hora else i / FPS_IMAGENES
+        t = (horas[i] - t0) if con_hora else i / fps
         if t - ultimo < 0.9 / CONFIG.fps_objetivo:
             continue
         frame = cv2.imdecode(np.frombuffer(leer(n), np.uint8), cv2.IMREAD_COLOR)
@@ -181,13 +182,29 @@ def _frames_de_imagenes(nombres: list[str], leer):
         yield t, frame
 
 
-def _frames_de_video(ruta: Path):
+def fps_real(fps_archivo: float, total_frames: int, duracion_etiquetas: float | None) -> float:
+    """Frames por segundo con que se deben leer los tiempos del video.
+
+    Algunos videos viejos declaran mal sus fps en el archivo (en Multiple Cameras Fall dicen
+    ~120 y en realidad son ~30: caminar daba 4-9 torsos/s en vez de 1-2). Si la duración
+    según el archivo y la de las etiquetas de OmniFall difieren más de 1,5 veces, se confía
+    en las etiquetas, que son las que marcan dónde está la caída.
+    """
+    if not np.isfinite(fps_archivo) or fps_archivo <= 1 or fps_archivo > 1000:
+        fps_archivo = 30.0
+    if duracion_etiquetas and total_frames > 1:
+        razon = (total_frames / fps_archivo) / duracion_etiquetas
+        if razon > 1.5 or razon < 1 / 1.5:
+            return total_frames / duracion_etiquetas
+    return fps_archivo
+
+
+def _frames_de_video(ruta: Path, duracion_etiquetas: float | None = None):
     import cv2
 
     cap = cv2.VideoCapture(str(ruta))
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    if not np.isfinite(fps) or fps <= 1 or fps > 240:
-        fps = 30.0
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    fps = fps_real(cap.get(cv2.CAP_PROP_FPS) or 30.0, total, duracion_etiquetas)
     cada = max(1, round(fps / CONFIG.fps_objetivo))
     i = 0
     while True:
@@ -200,7 +217,7 @@ def _frames_de_video(ruta: Path):
     cap.release()
 
 
-def extraer(origen: str, salida: str) -> str:
+def extraer(origen: str, salida: str, duracion_etiquetas: float | None = None) -> str:
     """Esqueletos de un video, un zip de imágenes o una carpeta de imágenes. Devuelve un error o ''."""
     from src.vision.camara import redimensionar
     from src.vision.pose import DetectorPose
@@ -208,12 +225,13 @@ def extraer(origen: str, salida: str) -> str:
     ruta = Path(origen)
     try:
         if ruta.is_dir():
-            frames = _frames_de_imagenes([p.name for p in ruta.iterdir()], lambda n: (ruta / n).read_bytes())
+            frames = _frames_de_imagenes([p.name for p in ruta.iterdir()], lambda n: (ruta / n).read_bytes(),
+                                         duracion_etiquetas)
         elif ruta.suffix.lower() == ".zip":
             zf = zipfile.ZipFile(ruta)
-            frames = _frames_de_imagenes(zf.namelist(), zf.read)
+            frames = _frames_de_imagenes(zf.namelist(), zf.read, duracion_etiquetas)
         else:
-            frames = _frames_de_video(ruta)
+            frames = _frames_de_video(ruta, duracion_etiquetas)
         pose = DetectorPose(RUTA_MODELO_POSE)
         tiempos, esqueletos, forma = [], [], None
         for t, frame in frames:
@@ -303,6 +321,11 @@ def main() -> None:
         raise SystemExit("\nNo se encontró ningún video. Revise la carpeta de descargas.")
 
     asegurar_modelo_pose(RUTA_MODELO_POSE)
+    # Duración de cada video según las etiquetas (fin del último tramo), para corregir fps mal declarados
+    duraciones = {d: {} for d in por_dataset}
+    for d, (filas, _) in por_dataset.items():
+        for f in filas:
+            duraciones[d][f["path"]] = max(duraciones[d].get(f["path"], 0.0), float(f["end"]))
     pendientes = [(d, r, c) for d, r, c in trabajos
                   if not (DIR_ESQUELETOS / f"{nombre_salida(d, r)}.npz").exists()]
     if pendientes:
@@ -310,7 +333,8 @@ def main() -> None:
               "(el paso lento; si lo interrumpe, sigue donde iba)...")
         inicio = time.time()
         with ProcessPoolExecutor(max_workers=args.procesos) as ex:
-            tareas = {ex.submit(extraer, str(c), str(DIR_ESQUELETOS / f"{nombre_salida(d, r)}.npz")): r
+            tareas = {ex.submit(extraer, str(c), str(DIR_ESQUELETOS / f"{nombre_salida(d, r)}.npz"),
+                                duraciones[d].get(r)): r
                       for d, r, c in pendientes}
             for k, tarea in enumerate(as_completed(tareas), 1):
                 error = tarea.result()

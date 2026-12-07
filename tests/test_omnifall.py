@@ -44,3 +44,11 @@ def test_filas_proyecto():
     sentarse = [s for s in salida if s["caida_inicio_s"] == ""][0]
     assert sentarse["split"] == "prueba" and sentarse["persona"] == "mcfd_s1"
     assert "." not in om.nombre_salida("le2i", "Coffee_room_01/video_14")
+
+
+def test_fps_mal_declarados_se_corrigen_con_las_etiquetas():
+    # Multiple Cameras Fall: el archivo dice 120 fps, 1568 frames, y las etiquetas llegan a 52 s
+    assert abs(om.fps_real(120.0, 1568, 52.0) - 1568 / 52.0) < 1e-9
+    # Si coinciden más o menos (las etiquetas pueden terminar un poco antes), se usa el del archivo
+    assert om.fps_real(30.0, 1500, 45.0) == 30.0
+    assert om.fps_real(float("nan"), 0, None) == 30.0
