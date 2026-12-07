@@ -152,50 +152,86 @@ def firma_escena(frames_grises: list[np.ndarray]) -> np.ndarray:
     return (m - m.mean()) / (m.std() + 1e-6)
 
 
-def agrupar_escenas(firmas: np.ndarray, resoluciones: list[str], parecido: float = 0.9) -> np.ndarray:
+def agrupar_escenas(firmas: np.ndarray, resoluciones: list[str], parecido: float = 0.85) -> np.ndarray:
     """Agrupa videos con fondo casi igual (correlación >= `parecido`) y la misma resolución.
 
-    Algoritmo de líder: cada video se une al primer grupo cuyo representante se le
-    parece lo suficiente; si no hay ninguno, abre un grupo nuevo.
+    La agrupación es transitiva (componentes conexas): si A se parece a B y B a C, los
+    tres quedan en la misma escena aunque A y C no se parezcan tanto. Antes se comparaba
+    cada video solo con el primero de cada grupo, y una misma grabación terminaba partida
+    en varias «escenas»; esas partes podían caer una en entrenamiento y otra en prueba.
     """
-    grupos = np.full(len(firmas), -1)
-    lideres: list[int] = []
-    n = firmas.shape[1] if len(firmas) else 1
-    for i in range(len(firmas)):
-        mejor, mejor_c = -1, parecido
-        for g, j in enumerate(lideres):
-            if resoluciones[j] != resoluciones[i]:
-                continue
-            c = float(firmas[i] @ firmas[j]) / n
-            if c >= mejor_c:
-                mejor, mejor_c = g, c
-        if mejor < 0:
-            lideres.append(i)
-            mejor = len(lideres) - 1
-        grupos[i] = mejor
-    return grupos
+    m = len(firmas)
+    padre = np.arange(m)
+
+    def raiz(i: int) -> int:
+        while padre[i] != i:
+            padre[i] = padre[padre[i]]
+            i = int(padre[i])
+        return i
+
+    if m:
+        n = firmas.shape[1]
+        resoluciones = np.asarray(resoluciones)
+        for r in np.unique(resoluciones):
+            idx = np.flatnonzero(resoluciones == r)
+            parecidos = (firmas[idx] @ firmas[idx].T) / n >= parecido
+            for a, b in zip(*np.nonzero(np.triu(parecidos, k=1))):
+                ra, rb = raiz(int(idx[a])), raiz(int(idx[b]))
+                if ra != rb:
+                    padre[max(ra, rb)] = min(ra, rb)
+    # Numera los grupos en orden de aparición: 0, 1, 2...
+    raices = [raiz(i) for i in range(m)]
+    numero: dict[int, int] = {}
+    return np.array([numero.setdefault(r, len(numero)) for r in raices], dtype=int)
 
 
 def elegir_prueba(lista: pd.DataFrame, fraccion: float, semilla: int) -> pd.Series:
-    """Reserva escenas completas para la prueba final: ~`fraccion` de los videos de cada clase."""
+    """Reserva escenas completas para la prueba final: ~`fraccion` de los videos de cada clase.
+
+    Se reservan primero escenas con videos largos, hasta ~`fraccion` de los videos largos
+    de esa clase, para que la prueba también mida la detección dentro de un video continuo
+    (como en vivo) y no solo clips cortos. Luego se completa con escenas de clips cortos.
+    Una escena mucho más grande que lo que falta por reservar se salta, para que una sola
+    escena no se lleve casi toda la prueba.
+    """
     split = pd.Series("entrenamiento", index=lista.index)
     if fraccion <= 0:
         return split
     rng = np.random.default_rng(semilla)
-    clase_escena = lista.groupby("escena")["etiqueta"].agg(lambda s: int(round(s.mean())))
+    largo = (lista["corto"] == 0) if "corto" in lista else pd.Series(False, index=lista.index)
+    por_escena = pd.DataFrame({
+        "etiqueta": lista.groupby("escena")["etiqueta"].agg(lambda s: int(round(s.mean()))),
+        "largos": largo.groupby(lista["escena"]).sum(),
+    })
     for etiqueta in (0, 1):
+        de_clase = lista["etiqueta"] == etiqueta
+        meta_total = fraccion * de_clase.sum()
+        meta_largos = fraccion * (de_clase & largo).sum()
         # copy(): desde pandas 3 el arreglo del índice es de solo lectura y shuffle lo modifica
-        escenas = clase_escena[clase_escena == etiqueta].index.to_numpy().copy()
-        rng.shuffle(escenas)
-        meta = fraccion * (lista["etiqueta"] == etiqueta).sum()
-        acumulado = 0
-        for e in escenas:
-            if acumulado >= meta:
-                break
-            en_escena = lista["escena"] == e
-            split[en_escena] = "prueba"
-            acumulado += int((lista.loc[en_escena, "etiqueta"] == etiqueta).sum())
+        con_largos = por_escena[(por_escena["etiqueta"] == etiqueta) & (por_escena["largos"] > 0)].index.to_numpy().copy()
+        solo_cortos = por_escena[(por_escena["etiqueta"] == etiqueta) & (por_escena["largos"] == 0)].index.to_numpy().copy()
+        rng.shuffle(con_largos)
+        rng.shuffle(solo_cortos)
+        total = largos = 0
+        for grupo, es_de_largos in ((con_largos, True), (solo_cortos, False)):
+            for e in grupo:
+                if total >= meta_total or (es_de_largos and largos >= meta_largos):
+                    break
+                en_escena = lista["escena"] == e
+                n_escena = int((en_escena & de_clase).sum())
+                falta = meta_total - total
+                if n_escena > max(2 * falta, 1) and total > 0:
+                    continue  # demasiado grande para lo que falta
+                split[en_escena] = "prueba"
+                total += n_escena
+                largos += int((en_escena & de_clase & largo).sum())
     return split
+
+
+def splits_mezclados(lista: pd.DataFrame) -> list[str]:
+    """Escenas que tienen videos en entrenamiento y en prueba a la vez (no debe haber ninguna)."""
+    por_escena = lista.groupby("escena")["split"].nunique()
+    return sorted(por_escena[por_escena > 1].index)
 
 
 # ------------------------------------------------------------------ ventanas

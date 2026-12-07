@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sinteticos import secuencia  # noqa: E402
 from src.ml.carpeta import (  # noqa: E402
     agrupar_escenas,
+    splits_mezclados,
     buscar_caida,
     elegir_prueba,
     es_clase_caida,
@@ -80,3 +81,34 @@ def test_ventanas_clip_corto_y_largo():
     # video largo de caída sin momento conocido: no aporta ventanas
     fila = pd.Series({"corto": 0, "etiqueta": 1, "caida_inicio_s": np.nan, "caida_fin_s": np.nan})
     assert ventanas_de_fila(fila, _datos(t, e), 2.0, 0.7, 0.25) == []
+
+
+def test_escenas_transitivas():
+    # A se parece a B y B a C, pero A y C no tanto: deben quedar en la misma escena
+    rng = np.random.default_rng(1)
+    base = rng.normal(size=576)
+    ruido = [rng.normal(size=576) for _ in range(2)]
+    a = base
+    b = base + 0.33 * ruido[0]                    # corr(a, b) ~ 0.95
+    c = base + 0.33 * ruido[0] + 0.35 * ruido[1]  # corr(b, c) ~ 0.95, corr(a, c) ~ 0.90
+    firmas = np.stack([a, b, c, rng.normal(size=576)])
+    firmas = (firmas - firmas.mean(1, keepdims=True)) / firmas.std(1, keepdims=True)
+    corr = firmas @ firmas.T / 576
+    assert corr[0, 1] >= 0.93 and corr[1, 2] >= 0.93 and corr[0, 2] < 0.93
+    grupos = agrupar_escenas(firmas, ["1x1"] * 4, 0.93)
+    assert grupos[0] == grupos[1] == grupos[2] != grupos[3]
+
+
+def test_prueba_incluye_videos_largos():
+    escenas = [f"e{i}" for i in range(20)]
+    lista = pd.DataFrame({
+        "escena": escenas * 2,
+        "etiqueta": [1] * 10 + [0] * 10 + [1] * 10 + [0] * 10,
+        "corto": [0] * 4 + [1] * 6 + [0] * 4 + [1] * 6 + [1] * 20,  # solo 4 escenas por clase tienen largos
+    })
+    split = elegir_prueba(lista.assign(split=""), 0.2, 3)
+    lista["split"] = split
+    prueba = lista[lista["split"] == "prueba"]
+    assert ((prueba["corto"] == 0) & (prueba["etiqueta"] == 1)).any()
+    assert ((prueba["corto"] == 0) & (prueba["etiqueta"] == 0)).any()
+    assert splits_mezclados(lista) == []

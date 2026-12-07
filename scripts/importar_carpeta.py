@@ -37,6 +37,7 @@ from src.ml.carpeta import (
     agrupar_escenas,
     buscar_caida,
     elegir_prueba,
+    splits_mezclados,
     firma_escena,
     listar_videos,
     nombre_esqueleto,
@@ -96,8 +97,9 @@ def main() -> None:
                         help="videos que se procesan a la vez")
     parser.add_argument("--prueba", type=float, default=0.15,
                         help="fracción de videos (por escenas completas) reservada para la prueba final")
-    parser.add_argument("--parecido-escena", type=float, default=0.9,
-                        help="qué tan parecido debe ser el fondo para considerar la misma escena (0-1)")
+    parser.add_argument("--parecido-escena", type=float, default=0.85,
+                        help="qué tan parecido debe ser el fondo para considerar la misma escena (0-1); "
+                             "más bajo = escenas más grandes = menos riesgo de fuga entre entrenamiento y prueba")
     parser.add_argument("--rehacer-split", action="store_true",
                         help="volver a sortear qué escenas van a prueba")
     parser.add_argument("--limite", type=int, default=0, help="procesar solo N videos (para probar)")
@@ -188,8 +190,18 @@ def main() -> None:
                 lista.at[i, "split"] = p["split"]
 
     # 4. Prueba final por escenas completas
-    if anterior is None or args.rehacer_split:
+    rehacer = anterior is None or args.rehacer_split
+    if not rehacer:
+        mezcladas = splits_mezclados(lista)
+        if mezcladas:
+            # Las escenas se recalculan en cada corrida; si una quedó con videos de entrenamiento
+            # y de prueba, la prueba ya no es independiente: se vuelve a sortear.
+            print(f"\nAviso: {len(mezcladas)} escenas quedaron con videos de entrenamiento y de prueba "
+                  f"(ej. {mezcladas[:3]}). Se vuelve a sortear la prueba por escenas completas.")
+            rehacer = True
+    if rehacer:
         lista["split"] = elegir_prueba(lista, args.prueba, CONFIG.semilla)
+    assert not splits_mezclados(lista), "una escena quedó en entrenamiento y en prueba"
 
     lista = lista[COLUMNAS_LISTA + ["descenso"]]
     RUTA_LISTA.parent.mkdir(parents=True, exist_ok=True)
@@ -197,8 +209,13 @@ def main() -> None:
 
     print(f"\nGuardado {RUTA_LISTA}")
     print(pd.crosstab([lista["split"]], lista["clase"]).to_string())
-    print(f"\nEscenas: {lista['escena'].nunique()} · clips cortos: {int(lista['corto'].sum())} · "
+    tam = lista["escena"].value_counts()
+    print(f"\nEscenas: {lista['escena'].nunique()} (la más grande tiene {tam.iloc[0]} videos, "
+          f"{tam.iloc[0] / len(lista):.0%}) · clips cortos: {int(lista['corto'].sum())} · "
           f"videos largos: {int((lista['corto'] == 0).sum())}")
+    prueba = lista[lista["split"] == "prueba"]
+    print(f"Prueba: {len(prueba)} videos en {prueba['escena'].nunique()} escenas · "
+          f"videos largos en prueba: {int((prueba['corto'] == 0).sum())}")
     baja = lista[lista["deteccion_pct"] < 50]
     if len(baja):
         print(f"{len(baja)} videos con persona detectada en menos del 50 % de los frames "
