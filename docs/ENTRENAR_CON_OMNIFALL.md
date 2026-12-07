@@ -105,6 +105,39 @@ $env:EXPERIMENTO = "omnifall"; python scripts/construir_dataset.py
 
 Sin `EXPERIMENTO`, todo vuelve a usar el modelo del equipo.
 
+## 5b. Agregar videos propios a la prueba
+
+La mejor prueba es el cuarto de la demo. Los videos propios se graban con `grabar_video.py` y quedan en
+`data/etiquetas_omnifall.csv` junto a los de OmniFall (`importar_omnifall.py` los conserva).
+
+**Cómo grabar:** celular en el soporte, a la altura y el ángulo de la demo, la persona completa en el
+cuadro y buena luz. Caídas **sobre colchoneta**, con alguien cuidando. Cada integrante usa siempre el
+mismo nombre en `--persona` (texto, no números).
+
+```bash
+EXPERIMENTO=omnifall python scripts/grabar_video.py --persona ana --actividad caidas --prueba
+EXPERIMENTO=omnifall python scripts/grabar_video.py --persona ana --actividad normal --prueba
+```
+
+Mientras graba, otra persona marca **I** cuando empieza la caída y **F** cuando ya está en el suelo; **Q** termina.
+
+Por persona:
+
+- 1 o 2 videos de **actividad normal** de 3 a 5 minutos: caminar, sentarse y pararse muchas veces (lento y
+  rápido), acostarse en la cama, agacharse, recoger cosas. Sin marcas.
+- **8 a 10 caídas** (adelante, de lado, hacia atrás, desde una silla), quedándose 3 a 5 s en el suelo. Pueden
+  ir varias en un mismo video, cada una con su I y su F.
+
+Después:
+
+```bash
+EXPERIMENTO=omnifall python scripts/extraer_esqueletos.py
+EXPERIMENTO=omnifall python scripts/construir_dataset.py
+```
+
+Con `--prueba` los videos nunca se usan para entrenar ni para elegir el modelo: solo cuentan en
+`evaluar_prueba.py`, que muestra los resultados por persona (sujetos de UP-Fall contra el cuarto de la demo).
+
 ## 6. Comparar con el modelo del equipo
 
 | Pregunta | Dónde mirarlo |
