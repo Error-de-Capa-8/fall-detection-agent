@@ -47,9 +47,9 @@ def interpretar(texto: str, palabra: str | None = None) -> str | None:
 
 @contextlib.contextmanager
 def sin_avisos_de_audio():
-    """En Linux, ALSA y JACK llenan la terminal de avisos inofensivos cada vez que PyAudio
-    revisa los dispositivos. Se silencian solo mientras se abre el micrófono.
-    Los errores de Python siguen apareciendo normalmente."""
+    """En Linux, ALSA y JACK llenan la terminal de avisos inofensivos cuando PortAudio se inicia o
+    abre un dispositivo. Se usa SOLO alrededor de esas llamadas cortas: mientras está activo, todo
+    lo que el proceso escriba en stderr (de cualquier hilo, incluido faulthandler) se pierde."""
     if not sys.platform.startswith("linux"):
         yield
         return
@@ -96,6 +96,17 @@ def nombres_microfonos() -> list[str]:
     return [pa.get_device_info_by_index(i).get("name") for i in range(pa.get_device_count())]
 
 
+def microfonos() -> list[tuple[int, str]]:
+    """(número, nombre) de los dispositivos que pueden grabar (con canales de entrada)."""
+    pa = pyaudio_compartido()
+    salida = []
+    for i in range(pa.get_device_count()):
+        info = pa.get_device_info_by_index(i)
+        if (info.get("maxInputChannels") or 0) > 0:
+            salida.append((i, info.get("name") or ""))
+    return salida
+
+
 def resolver_microfono(valor: str | int | None) -> int | None:
     """MICROFONO_INDICE puede ser un número o parte del nombre del micrófono (por ejemplo "Mic1"
     o "pipewire"). En Linux los números cambian al conectar dispositivos; el nombre no."""
@@ -104,8 +115,8 @@ def resolver_microfono(valor: str | int | None) -> int | None:
     valor = str(valor).strip()
     if valor.isdigit():
         return int(valor)
-    nombres = nombres_microfonos()
-    for i, nombre in enumerate(nombres):
+    # Solo dispositivos de entrada: un nombre como «pipewire» o «HiFi» también puede ser un parlante.
+    for i, nombre in microfonos():
         if valor.lower() in nombre.lower():
             return i
     raise ValueError(
@@ -171,10 +182,11 @@ def _microfono_sin_desfase(sr):
         def __enter__(self):
             assert self.stream is None, "el micrófono ya está abierto"
             self.audio = pyaudio_compartido()
-            flujo = self.audio.open(
-                input_device_index=self.device_index, channels=1, format=self.format,
-                rate=self.SAMPLE_RATE, frames_per_buffer=self.CHUNK, input=True,
-            )
+            with sin_avisos_de_audio():  # solo al abrir: aquí es donde ALSA/JACK escriben avisos
+                flujo = self.audio.open(
+                    input_device_index=self.device_index, channels=1, format=self.format,
+                    rate=self.SAMPLE_RATE, frames_per_buffer=self.CHUNK, input=True,
+                )
             self.stream = sr.Microphone.MicrophoneStream(flujo)
             if self.SAMPLE_WIDTH == 2:  # audio de 16 bits
                 self.stream = _SinDesfase(self.stream)
@@ -199,10 +211,9 @@ class Escucha:
         self.reconocedor = sr.Recognizer()
         self.reconocedor.dynamic_energy_threshold = True
         self.indice = resolver_microfono(microfono)
-        with sin_avisos_de_audio():
-            self.microfono = _microfono_sin_desfase(sr)(device_index=self.indice)
-            with self.microfono as fuente:  # mide el ruido del cuarto una vez
-                self.reconocedor.adjust_for_ambient_noise(fuente, duration=1.0)
+        self.microfono = _microfono_sin_desfase(sr)(device_index=self.indice)
+        with self.microfono as fuente:  # mide el ruido del cuarto una vez
+            self.reconocedor.adjust_for_ambient_noise(fuente, duration=1.0)
         self._aviso_red = False
 
     @property
@@ -214,7 +225,7 @@ class Escucha:
         """Espera hasta `max_espera_s` a que alguien hable. None = silencio; "" = no se entendió."""
         sr = self._sr
         try:
-            with sin_avisos_de_audio(), self.microfono as fuente:
+            with self.microfono as fuente:
                 audio = self.reconocedor.listen(fuente, timeout=max_espera_s, phrase_time_limit=4)
         except sr.WaitTimeoutError:
             return None
